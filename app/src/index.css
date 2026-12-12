@@ -5,6 +5,7 @@
 @import '@fontsource/hanken-grotesk/500.css';
 @import '@fontsource/hanken-grotesk/600.css';
 @import '@fontsource/hanken-grotesk/700.css';
+@import '@fontsource/noto-serif-kannada/kannada-700.css'; /* Kannada display font (headings, logo) */
 @import '@fontsource/noto-sans-kannada/400.css';
 @import '@fontsource/noto-sans-kannada/600.css';
 @import '@fontsource/noto-sans-kannada/700.css';
@@ -35,12 +36,31 @@
   --color-cream: #fffaf1; /* cards on the plain inside screens */
 
   --font-display: 'Rakkas', 'Rozha One', serif;
-  --font-poster: 'Rozha One', serif;
+  /* Screen titles use the same display font as the logo. `--font-display` changes with the language (below). */
+  --font-poster: var(--font-display);
   --font-sans: 'Hanken Grotesk', 'Noto Sans Kannada', 'Noto Sans Devanagari', sans-serif;
   --font-kannada: 'Noto Sans Kannada', sans-serif;
 
   /* The one "weighty" easing used for all big motion. */
   --ease-weighty: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Display font per language. Rakkas (the logo font) has no Kannada or Hindi letters, so those
+   languages get a matching bold serif: Noto Serif Kannada, and Rozha One for Devanagari.
+   <html lang> is set by the app whenever the language changes; any element with its own lang=""
+   (e.g. the language picker) gets its own font too. --font-poster is repeated here because a
+   var() inside a variable is worked out where it is declared, not where it is used. */
+:lang(en) {
+  --font-display: 'Rakkas', 'Rozha One', serif;
+  --font-poster: 'Rakkas', 'Rozha One', serif;
+}
+:lang(kn) {
+  --font-display: 'Noto Serif Kannada', 'Rakkas', serif;
+  --font-poster: 'Noto Serif Kannada', 'Rakkas', serif;
+}
+:lang(hi) {
+  --font-display: 'Rozha One', 'Rakkas', serif;
+  --font-poster: 'Rozha One', 'Rakkas', serif;
 }
 
 html,
@@ -282,4 +302,20 @@ body {
     outline: 3px solid var(--color-brass);
     outline-offset: 2px;
   }
+}
+
+/* ---------- Chotu button: a soft brass ring that breathes ---------- */
+@keyframes chotu-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+.chotu-pulse {
+  animation: chotu-pulse 2.6s ease-out infinite;
 }

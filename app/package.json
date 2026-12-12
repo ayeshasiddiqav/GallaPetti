@@ -15,6 +15,7 @@
     "@fontsource/hanken-grotesk": "^5.3.1",
     "@fontsource/noto-sans-devanagari": "^5.3.2",
     "@fontsource/noto-sans-kannada": "^5.3.1",
+    "@fontsource/noto-serif-kannada": "^5.3.1",
     "@fontsource/rakkas": "^5.3.1",
     "@fontsource/rozha-one": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",

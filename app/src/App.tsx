@@ -30,7 +30,7 @@ const fade = {
 const TAB_NAMES: TabName[] = ['home', 'stock', 'chotu', 'settings']
 const isTab = (r: Route): r is { name: TabName } => (TAB_NAMES as string[]).includes(r.name)
 
-// First open: pick a language. Then: closed box (landing) -> open box (inside screens).
+// Every open: pick a language. Then: closed box (landing) -> open box (inside screens).
 // Inside screens are a simple stack; the phone's Back button pops it too.
 export default function App() {
   const [phase, setPhase] = useState<'loading' | 'pick' | 'ready'>('loading')
@@ -46,7 +46,7 @@ export default function App() {
         void i18n.changeLanguage(lng)
         document.documentElement.lang = lng
       }
-      setPhase(lng ? 'ready' : 'pick')
+      setPhase('pick') // the language picker shows on EVERY app open, before the box opens
     })
   }, [])
 
@@ -120,7 +120,10 @@ export default function App() {
   return (
     <ToastProvider>
       {phase === 'pick' ? (
-        <LanguagePickerScreen onPick={(l) => void pickLanguage(l)} />
+        <>
+          <SunburstBackground />
+          <LanguagePickerScreen onPick={(l) => void pickLanguage(l)} />
+        </>
       ) : (
         <>
           {!isOpen && <SunburstBackground />}

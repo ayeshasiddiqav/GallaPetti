@@ -93,7 +93,7 @@ export function ChotuCard({
           {card.kind === 'balance' || card.kind === 'reminder' ? (
             <DueAmount balance={card.due} />
           ) : (
-            <p className={`money text-3xl font-bold ${card.kind === 'payment' ? 'text-peacock' : 'text-kumkum'}`}>
+            <p className={`money font-poster text-3xl font-normal ${card.kind === 'payment' ? 'text-peacock' : 'text-kumkum'}`}>
               {card.kind === 'payment' ? '−' : '+'}
               {formatMoney(card.amount)}
             </p>

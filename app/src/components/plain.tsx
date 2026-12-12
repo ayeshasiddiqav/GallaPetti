@@ -79,7 +79,7 @@ export function DueAmount({ balance, size = 'md' }: { balance: number; size?: 'm
     return (
       <div className="text-center">
         <div className={`text-base font-bold tracking-wide uppercase ${tone}`}>{label}</div>
-        <div className={`money text-6xl leading-tight font-bold ${tone}`}>{formatMoney(Math.abs(balance))}</div>
+        <div className={`money font-poster text-6xl leading-tight font-normal ${tone}`}>{formatMoney(Math.abs(balance))}</div>
       </div>
     )
   }

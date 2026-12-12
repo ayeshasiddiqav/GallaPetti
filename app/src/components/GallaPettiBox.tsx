@@ -39,7 +39,7 @@ export function GallaPettiBox({ opening, speed, zoom }: Props) {
     // Small lift, then a firm flip up.
     open: {
       rotateX: [0, 8, 118],
-      transition: { duration: 0.42 * s, times: [0, 0.22, 1], ease: WEIGHTY_EASE },
+      transition: { duration: 0.6 * s, times: [0, 0.22, 1], ease: WEIGHTY_EASE }, // 1) latch: 0 → 0.6 s
     },
   }
 
@@ -48,7 +48,7 @@ export function GallaPettiBox({ opening, speed, zoom }: Props) {
     // The lid "cracks" open slightly, then swings back with weight.
     open: {
       rotateX: [0, 4, 108],
-      transition: { duration: 0.95 * s, delay: 0.26 * s, times: [0, 0.12, 1], ease: ['easeOut', WEIGHTY_EASE] },
+      transition: { duration: 1.0 * s, delay: 0.5 * s, times: [0, 0.12, 1], ease: [WEIGHTY_EASE, WEIGHTY_EASE] }, // 2) lid: 0.5 → 1.5 s
     },
   }
 
@@ -60,15 +60,16 @@ export function GallaPettiBox({ opening, speed, zoom }: Props) {
       rotateX: -52,
       z: dollyZ,
       transition: {
-        rotateX: { duration: 0.9 * s, delay: 0.55 * s, ease: WEIGHTY_EASE },
-        z: { duration: 0.85 * s, delay: 0.7 * s, ease: [0.55, 0, 0.35, 1] },
+        // 3) tip towards us and zoom in: 1.0 → 2.3 s
+        rotateX: { duration: 1.1 * s, delay: 1.0 * s, ease: WEIGHTY_EASE },
+        z: { duration: 1.0 * s, delay: 1.3 * s, ease: WEIGHTY_EASE },
       },
     },
   }
 
   const glow: Variants = {
     closed: { opacity: 0 },
-    open: { opacity: 1, transition: { duration: 0.7 * s, delay: 0.42 * s, ease: 'easeOut' } },
+    open: { opacity: 1, transition: { duration: 0.9 * s, delay: 0.6 * s, ease: WEIGHTY_EASE } },
   }
 
   return (

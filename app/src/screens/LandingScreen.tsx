@@ -1,5 +1,5 @@
-import { motion, useReducedMotion } from 'framer-motion'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { motion } from 'framer-motion'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { GallaPettiBox } from '../components/GallaPettiBox'
 import { PosterTitle } from '../components/PosterTitle'
 import { ScreenFrame } from '../components/ScreenFrame'
@@ -7,35 +7,50 @@ import { useTranslation } from 'react-i18next'
 import { SyncDot } from '../components/SyncDot'
 import { WEIGHTY_EASE } from '../lib/motion'
 
-// Landing: the closed galla petti. Tap it -> latch flips, lid opens,
-// camera zooms into the box, then the parent shows the dashboard.
+// Read straight from the browser setting at the moment we need it.
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+// Landing: the closed galla petti. It opens BY ITSELF a moment after it appears (latch flips,
+// lid opens, camera zooms into the box), then the parent shows Home. No tap is needed, but
+// tapping the box or "Skip" is still allowed. With "reduce motion" on, there is no 3D: just a fade.
 export function LandingScreen({ onOpened }: { onOpened: () => void }) {
-  const { t, i18n } = useTranslation()
-  const reduce = useReducedMotion()
+  const { t } = useTranslation()
   const [opening, setOpening] = useState(false)
   const [zoom, setZoom] = useState(1)
   const timer = useRef<number | undefined>(undefined)
+  const boxButton = useRef<HTMLButtonElement>(null)
+  const started = useRef(false)
 
-  // Half-speed version of the full animation: the box is open in under 1 second
-  // (shopkeepers open it many times a day).
-  const speed = 0.5
+  // Timings in GallaPettiBox are in seconds at speed 1: latch 0–0.6 s, lid 0.5–1.5 s,
+  // zoom 1.0–2.3 s. Then App's 0.2 s fade into Home = about 2.5 s in total.
+  const speed = 1
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  // Open by itself: the closed box is visible for a moment (0.35 s), then the ~0.7 s opening plays.
+  // useEffectEvent: the timer always calls the latest open() without re-running this effect.
+  const autoOpen = useEffectEvent(() => open())
+  useEffect(() => {
+    const id = window.setTimeout(autoOpen, prefersReducedMotion() ? 150 : 350)
+    return () => {
+      window.clearTimeout(id)
+      window.clearTimeout(timer.current)
+      started.current = false // (React StrictMode runs effects twice in development)
+    }
+  }, [])
 
-  function open(event: MouseEvent<HTMLButtonElement>) {
-    if (opening) return
+  function open() {
+    if (started.current) return
+    started.current = true
     // Zoom at most 2x, and never wider than the screen: Chrome stops drawing
     // parts of a 3D box that is zoomed past the screen edges on narrow phones.
-    const boxWidth = event.currentTarget.getBoundingClientRect().width
+    const boxWidth = boxButton.current?.getBoundingClientRect().width ?? 300
     setZoom(Math.max(1, Math.min(2, window.innerWidth / boxWidth)))
-    if (reduce) {
+    if (prefersReducedMotion()) {
       onOpened() // reduced motion: no 3D, just the screen fade
       return
     }
     setOpening(true)
-    // Hand over to the inside screens while the zoom is finishing:
-    // 1450 × 0.5 = 725 ms, plus the 0.2 s fade in App = under 1 s in total.
-    timer.current = window.setTimeout(onOpened, 1450 * speed)
+    // Hand over to Home when the zoom ends (2.3 s); App then fades in for 0.2 s = ~2.5 s.
+    timer.current = window.setTimeout(onOpened, 2300 * speed)
   }
 
   return (
@@ -48,7 +63,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
       <motion.header
         className="relative z-10 mb-[54px] text-center sm:mb-[78px]"
         animate={opening ? { opacity: 0, y: -24 } : { opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 * speed, ease: WEIGHTY_EASE }}
+        transition={{ duration: 0.6 * speed, ease: WEIGHTY_EASE }}
       >
         <PosterTitle text={t('app.name')} className="text-[4rem] sm:text-8xl" />
         <p className="mt-3 flex items-center justify-center gap-3 font-poster text-xl text-parchment/85 sm:text-2xl">
@@ -68,6 +83,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
         {/* Idle float is paused (not removed) when opening, so the box never jumps */}
         <button
           type="button"
+          ref={boxButton}
           onClick={open}
           aria-label={t('landing.tagline')}
           className={`gp-idle relative block cursor-pointer rounded-lg ${opening ? 'gp-idle--paused' : ''}`}
@@ -76,14 +92,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
         </button>
       </div>
 
-      <motion.p
-        // Wide letter spacing only for English: it breaks Kannada/Hindi letters apart.
-        className={`relative z-10 mt-12 text-xs text-brass-light/65 sm:mt-14 sm:text-sm ${i18n.language === 'en' ? 'tracking-[0.28em] uppercase' : ''}`}
-        animate={{ opacity: opening ? 0 : 1 }}
-        transition={{ duration: 0.25 }}
-      >
-        {t('landing.tap')}
-      </motion.p>
+      {/* (No "tap the latch" hint any more: the box opens by itself.) */}
 
       {/* Warm light from the open box floods the screen, then the dashboard fades in */}
       <motion.div
@@ -95,13 +104,16 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
         }}
         initial={{ opacity: 0 }}
         animate={{ opacity: opening ? 1 : 0 }}
-        transition={{ duration: 0.5 * speed, delay: opening ? 0.95 * speed : 0, ease: 'easeIn' }}
+        transition={{ duration: 0.7 * speed, delay: opening ? 1.6 * speed : 0, ease: WEIGHTY_EASE }}
       />
 
-      {/* Skip: straight to the dashboard */}
+      {/* Skip: straight to Home */}
       <button
         type="button"
-        onClick={onOpened}
+        onClick={() => {
+          window.clearTimeout(timer.current)
+          onOpened()
+        }}
         className="absolute right-8 bottom-[max(2rem,env(safe-area-inset-bottom))] z-30 rounded-full border border-brass/50 px-4 py-2 text-sm font-semibold text-brass-light/90 transition-colors hover:border-brass-light hover:text-brass-light"
       >
         {t('landing.skip')}

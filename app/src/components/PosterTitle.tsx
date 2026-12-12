@@ -6,7 +6,11 @@ import type { CSSProperties } from 'react'
 //  2. shine layer: transparent letters with a brass-white band that sweeps once
 // Each letter is its own <span> so the letters can lift one after another.
 // Mouse: plays on hover. Phone (no hover): plays once on load. See index.css.
-export function PosterTitle({ text, className = '' }: { text: string; className?: string }) {
+//
+// `scale` shrinks the WHOLE title (letters, outline and 3D shadow together), so the small copy in the
+// app header looks exactly like the big one on the landing screen. `as` lets the header copy sit
+// inside a button (a heading is not allowed there).
+export function PosterTitle({ text, className = '', scale, as = 'h1' }: { text: string; className?: string; scale?: number; as?: 'h1' | 'span' }) {
   const letters = [...text]
   const render = (letterClass: string) =>
     letters.map((ch, i) => (
@@ -15,12 +19,13 @@ export function PosterTitle({ text, className = '' }: { text: string; className?
       </span>
     ))
 
+  const Tag = as
   return (
-    <h1 className={`poster-hero poster-title relative inline-block ${className}`} aria-label={text}>
+    <Tag className={`poster-hero poster-title relative inline-block ${className}`} style={scale ? { zoom: scale } : undefined} aria-label={text}>
       <span aria-hidden="true">{render('poster-letter')}</span>
       <span aria-hidden="true" className="poster-shine-layer">
         {render('poster-letter poster-shine-letter')}
       </span>
-    </h1>
+    </Tag>
   )
 }

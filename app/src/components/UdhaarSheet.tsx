@@ -172,7 +172,7 @@ function Body({ customer, data, onDone }: { customer: Customer; data: LedgerData
           </div>
           <div className="flex items-baseline justify-between border-t-2 border-ink/70 pt-2">
             <span className="text-lg font-bold">{t('udhaar.total')}</span>
-            <span className="money text-3xl font-bold">{formatMoney(total)}</span>
+            <span className="money font-poster text-3xl font-normal">{formatMoney(total)}</span>
           </div>
         </>
       )}

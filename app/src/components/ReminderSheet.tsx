@@ -8,8 +8,7 @@ import type { Customer } from '../db/types'
 import type { LedgerData } from '../db/useLedger'
 import { errorText } from '../lib/errorText'
 import { formatMoney } from '../lib/formatMoney'
-import { isIOS, lastItems, smsLink, upiLink, whatsappLink } from '../lib/reminder'
-import { useShopName } from '../lib/settings'
+import { isIOS, lastItems, lastPurchaseDate, reminderDate, smsLink, upiLink, whatsappLink } from '../lib/reminder'
 import { isOffline, useSyncState } from '../sync/syncStore'
 import { useToast } from '../lib/toastContext'
 import { Button, ErrorLine, Field, NumberInput } from './plain'
@@ -22,26 +21,35 @@ import { useDisplayName } from '../lib/useDisplayName'
 export function ReminderSheet({ open, customer, due, data, onClose }: { open: boolean; customer: Customer; due: number; data: LedgerData; onClose: () => void }) {
   const { t } = useTranslation()
   const dn = useDisplayName()
+  // The real shop name from Settings. undefined = still loading: wait for it, so the
+  // first message never goes out with an empty or placeholder shop name.
+  const shop = useLiveQuery(async () => String((await db.meta.get('shop_name'))?.value ?? '').trim(), [])
   return (
     <Sheet open={open} title={t('sms.title', { name: dn(customer) })} onClose={onClose}>
-      {open && <Body customer={customer} due={due} data={data} />}
+      {open && shop !== undefined && <Body customer={customer} due={due} data={data} shop={shop} />}
     </Sheet>
   )
 }
 
-function Body({ customer, due, data }: { customer: Customer; due: number; data: LedgerData }) {
-  const { t } = useTranslation()
+function Body({ customer, due, data, shop }: { customer: Customer; due: number; data: LedgerData; shop: string }) {
+  const { t, i18n } = useTranslation()
   const dn = useDisplayName()
   const toast = useToast()
-  const shopName = useShopName()
-  const shop = shopName || t('top.default_shop')
   const items = lastItems(data.entries, data.products, customer.id)
-  const [message, setMessage] = useState(
-    () =>
-      t('sms.text', { name: dn(customer), shop, amount: formatMoney(due), items: items.length ? t('sms.items', { list: items.join(', ') }) : '' }) +
-      '\n' +
-      t('sms.upi', { link: upiLink(shop, due) }),
-  )
+  const [message, setMessage] = useState(() => {
+    const last = lastPurchaseDate(data.entries, customer.id)
+    const vars = {
+      name: dn(customer),
+      shop,
+      amount: formatMoney(due),
+      last: last ? t('sms.last', { date: reminderDate(last, i18n.language) }) : '',
+      items: items.length ? t('sms.items', { list: items.join(', ') }) : '',
+    }
+    // With no shop name set, use the version of the message that has no shop in it.
+    const body = shop ? t('sms.text', vars) : t('sms.text_noshop', vars)
+    const upi = shop ? t('sms.upi_shop', { shop, link: upiLink(shop, due) }) : t('sms.upi', { link: upiLink('Galla Petti', due) })
+    return body + '\n' + upi
+  })
   const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
   const offline = isOffline(useSyncState())
@@ -105,6 +113,7 @@ function Body({ customer, due, data }: { customer: Customer; due: number; data: 
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} className="w-full rounded-xl border-2 border-parchment-dark bg-cream p-3 text-[17px] leading-relaxed text-ink focus:border-brass focus:outline-none" />
       </Field>
       <p className="text-sm text-ink/60">{t('sms.upi_note')}</p>
+      {!shop && <p className="text-sm font-semibold text-ink/70">{t('sms.shop_hint')}</p>}
 
       {/* Main way: the shop's server sends the SMS (Twilio). Works offline too: it waits in the queue. */}
       <Button className="min-h-14 text-lg" disabled={!message.trim() || (!!txn && smsState?.s !== 'failed')} onClick={() => void sendFromShop()}>

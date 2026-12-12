@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Entry, Product } from '../src/db/types.ts'
 import { matchesCustomer } from '../src/lib/search.ts'
-import { lastItems, smsLink, upiLink, whatsappLink } from '../src/lib/reminder.ts'
+import { lastItems, lastPurchaseDate, reminderDate, smsLink, upiLink, whatsappLink } from '../src/lib/reminder.ts'
 
 test('search works in English, Kannada and Hindi names and by phone digits', () => {
   assert.ok(matchesCustomer({ name: 'Ravi Kumar', phone: '9876543210' }, 'ravi'))
@@ -30,4 +30,16 @@ test('last items: newest udhaar first, items or the note for amount-only udhaar'
     { ...base, txn_id: '3', type: 'payment', items: [], created_at: '2026-12-06T10:00:00+05:30', note: 'x' },
   ]
   assert.deepEqual(lastItems(e, p, 'c'), ['Oil', 'Rice ×2'])
+})
+
+test('last purchase date: newest udhaar only, null when none', () => {
+  const base = { customer_id: 'c', amount: 0, payment_mode: null, items: [], note: null, device_id: 'd', sync_status: 'synced' as const, server_seq: 1 }
+  const e: Entry[] = [
+    { ...base, txn_id: '1', type: 'credit_sale', created_at: '2026-12-01T10:00:00+05:30' },
+    { ...base, txn_id: '2', type: 'credit_sale', created_at: '2026-12-05T10:00:00+05:30' },
+    { ...base, txn_id: '3', type: 'payment', created_at: '2026-12-09T10:00:00+05:30' },
+  ]
+  assert.equal(lastPurchaseDate(e, 'c')?.toISOString(), '2026-12-05T04:30:00.000Z')
+  assert.equal(lastPurchaseDate(e, 'other'), null)
+  assert.equal(reminderDate(new Date('2026-12-05T04:30:00Z'), 'en'), '5 Dec 2026')
 })

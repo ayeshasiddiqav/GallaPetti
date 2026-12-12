@@ -132,7 +132,7 @@
   "sms": {
     "title": "Reminder to {{name}}",
     "message": "Message (you can change it)",
-    "text": "Namaste {{name}}, this is {{shop}}. Your pending due is {{amount}}.{{items}} Please pay when you can. Thank you.",
+    "text": "Namaste {{name}}, this is a gentle reminder from {{shop}}. Your pending balance is {{amount}}{{last}}.{{items}} Kindly pay at your convenience. Thank you! – {{shop}}",
     "items": " Last items: {{list}}.",
     "upi": "Pay by UPI: {{link}}",
     "upi_note": "UPI link is a demo (simulated).",
@@ -157,7 +157,11 @@
     "err_setup": "SMS is not set up correctly on the server (Twilio keys or number).",
     "err_not_setup": "SMS sending is not set up on the server yet.",
     "err_unknown": "We could not confirm whether this SMS was sent. Please check before sending again.",
-    "err_failed": "The SMS could not be sent."
+    "err_failed": "The SMS could not be sent.",
+    "text_noshop": "Namaste {{name}}, this is a gentle reminder. Your pending balance is {{amount}}{{last}}.{{items}} Kindly pay at your convenience. Thank you!",
+    "last": " (last purchase: {{date}})",
+    "upi_shop": "Pay {{shop}} by UPI: {{link}}",
+    "shop_hint": "Tip: add your shop name in Settings so it shows in the message."
   },
   "stock": {
     "title": "Stock",
@@ -236,7 +240,9 @@
     "lite_pick": "More than one customer has this name. Which one?",
     "lite_none": "No customer called “{{name}}” on this phone.",
     "lite_add": "Add new customer",
-    "lite_unclear": "Sorry, I did not understand. Type like this:"
+    "lite_unclear": "Sorry, I did not understand. Type like this:",
+    "bubble": "Hi, I'm Chotu! I can tell balances, add udhaar or payments, and send reminders. Just speak or type.",
+    "open": "Open Chotu"
   },
   "settings": {
     "title": "Settings",

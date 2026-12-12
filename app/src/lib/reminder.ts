@@ -39,3 +39,20 @@ export function whatsappLink(phone: string, body: string): string {
 export function isIOS(userAgent: string): boolean {
   return /iPad|iPhone|iPod/.test(userAgent)
 }
+
+/** When the customer last took something on udhaar (newest credit sale), or null if never. */
+export function lastPurchaseDate(entries: Entry[], customerId: string): Date | null {
+  let best = -Infinity
+  for (const e of entries) {
+    if (e.customer_id !== customerId || e.type !== 'credit_sale') continue
+    const ms = Date.parse(e.created_at)
+    if (ms > best) best = ms
+  }
+  return best === -Infinity ? null : new Date(best)
+}
+
+/** A short date for the message in the shop's language, e.g. "12 Dec 2026". */
+export function reminderDate(date: Date, lang: string): string {
+  const locale = lang === 'kn' ? 'kn-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN'
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+}
