@@ -365,6 +365,28 @@ export async function logReminder(input: { customerId: string; channel: 'sms' | 
   })
 }
 
+/**
+ * Send an SMS reminder FROM THE SERVER (Twilio). It is only queued here (sync_queue + audit_log),
+ * so it also works offline: the sync engine sends it as soon as the server is reachable.
+ * The txn_id makes it idempotent: however often it is retried, the server sends it once.
+ * Returns the txn_id, so the screen can follow what happened to it.
+ */
+export async function queueSms(input: { customerId: string; message: string; due: number }): Promise<string> {
+  const deviceId = await getDeviceId()
+  return db.transaction('rw', TABLES(), async () => {
+    const c = await db.customers.get(input.customerId)
+    if (!c) throw new LedgerError('err.not_found')
+    if (!c.phone) throw new LedgerError('err.phone')
+    const body = input.message.trim()
+    if (!body || body.length > 1000) throw new LedgerError('sms.too_long')
+    const txnId = newId()
+    const at = nowIso()
+    await enqueue('sms_send', txnId, txnId, { txn_id: txnId, customer_id: c.id, to: c.phone, body, due: input.due }, deviceId, at)
+    await db.audit_log.add({ at, device_id: deviceId, action: 'reminder_queued', ref_id: txnId, summary: `SMS reminder to ${c.name} for ₹${input.due} queued (Twilio)`, before: null, after: { channel: 'twilio', due: input.due } })
+    return txnId
+  })
+}
+
 /** Change a product's low-stock alert level (an edit: version goes up by 1). */
 export async function setLowStockThreshold(productId: string, threshold: number): Promise<Product> {
   const deviceId = await getDeviceId()

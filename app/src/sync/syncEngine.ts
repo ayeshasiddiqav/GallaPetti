@@ -16,7 +16,7 @@ import { updateCustomer } from '../db/actions'
 import { db, getDeviceId } from '../db/db'
 import type { AuditRow, Customer, Entry, EditPayload, Product, SyncQueueRow } from '../db/types'
 import { newId } from '../lib/uuid'
-import { ApiError, getStats, hasApiKey, ping, pullSince, pushPacket, type MutationOut, type Packet, type PushResult } from './api'
+import { ApiError, getStats, hasApiKey, ping, pullSince, pushPacket, sendSms, type MutationOut, type Packet, type PushResult, type SmsPayload, type SmsResult } from './api'
 import { addLog, getSyncState, setSyncState } from './syncStore'
 
 const BATCH = 50
@@ -92,7 +92,8 @@ async function pushAll(): Promise<PushCounts & { results: PushResult[] }> {
   const counts: PushCounts = { accepted: 0, duplicate: 0, conflict: 0, rejected: 0 }
   const all: PushResult[] = []
   for (;;) {
-    const rows = await db.sync_queue.orderBy('order').limit(BATCH).toArray()
+    // SMS reminders are not data changes: they go to /sms/send (pushSms below), not /sync/push.
+    const rows = (await db.sync_queue.orderBy('order').toArray()).filter((r) => r.kind !== 'sms_send').slice(0, BATCH)
     if (rows.length === 0) break
     const packet: Packet = { device_id: deviceId, mutations: rows.map(toMutation) }
     await db.meta.put({ key: 'last_packet', value: packet }) // for Judge Mode "Replay last packet"
@@ -103,6 +104,46 @@ async function pushAll(): Promise<PushCounts & { results: PushResult[] }> {
     if (!results.length) break // server answered nothing: stop, retry later
   }
   return { ...counts, results: all }
+}
+
+// ---------------- SMS reminders (Twilio, sent by the server) ----------------
+
+/**
+ * Send every queued SMS reminder. Final answers (sent / already sent / failed) remove the row
+ * and are written to the audit log once. "Try later" answers (offline, Twilio busy) keep it queued.
+ */
+async function pushSms(): Promise<{ sent: number; failed: number }> {
+  const rows = (await db.sync_queue.orderBy('order').toArray()).filter((r) => r.kind === 'sms_send')
+  let sent = 0
+  let failed = 0
+  for (const row of rows) {
+    const p = row.payload as SmsPayload
+    let res: SmsResult
+    try {
+      res = await sendSms({ ...p, device_id: row.device_id })
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 400) res = { status: 'failed', error: 'sms_bad_input' }
+      else {
+        addLog('warn', `SMS reminder not sent yet (${e instanceof ApiError ? e.message : String(e)}); will retry`)
+        continue
+      }
+    }
+    const name = (await db.customers.get(p.customer_id))?.name ?? 'customer'
+    await db.transaction('rw', [db.sync_queue, db.audit_log], async () => {
+      await db.sync_queue.delete(row.mutation_id)
+      const already = await db.audit_log.where('ref_id').equals(p.txn_id).filter((a) => a.action === 'reminder_sent' || a.action === 'reminder_failed').count()
+      if (already) return
+      if (res.status === 'failed') {
+        failed++
+        await audit({ action: 'reminder_failed', ref_id: p.txn_id, summary: `SMS reminder to ${name} for ₹${p.due} failed (${res.error ?? 'unknown'})`, before: null, after: { channel: 'twilio', error: res.error ?? 'sms_failed', twilio: res.twilio ?? null } })
+      } else {
+        sent++
+        await audit({ action: 'reminder_sent', ref_id: p.txn_id, summary: `SMS reminder sent to ${name} for ₹${p.due} (Twilio${res.status === 'duplicate' ? ', already sent before' : ''})`, before: null, after: { channel: 'twilio', due: p.due, sid: res.sid ?? null } })
+      }
+    })
+  }
+  if (sent || failed) addLog(failed ? 'warn' : 'ok', `SMS reminders: ${sent} sent, ${failed} failed`)
+  return { sent, failed }
 }
 
 // ---------------- pull ----------------
@@ -206,6 +247,7 @@ async function runSync(reason: string) {
   try {
     const p = await pushAll()
     const pulled = await pullAll()
+    await pushSms()
     const pushed = p.accepted + p.duplicate + p.conflict + p.rejected
     if (pushed || pulled.newEntries) {
       const text = `Synced (${reason}): pushed ${pushed} (${p.accepted} accepted, ${p.duplicate} duplicate, ${p.conflict} conflict resolved${p.rejected ? `, ${p.rejected} rejected` : ''}), received ${pulled.newEntries} new entr${pulled.newEntries === 1 ? 'y' : 'ies'}`
@@ -256,6 +298,16 @@ export function startAutoSync() {
   })
   setInterval(() => void syncNow('timer'), 20000)
   void syncNow('app start')
+}
+
+/**
+ * Quick "is the server back?" check (used by the Chotu screen while it shows offline mode),
+ * so Chotu comes back online within seconds instead of waiting for the 20 s timer.
+ */
+export async function recheckServer(): Promise<void> {
+  const s = getSyncState()
+  if (s.forcedOffline || !navigator.onLine || !hasApiKey() || s.serverReachable !== false) return
+  if (await ping()) void syncNow('server reachable again')
 }
 
 /** Judge Mode: pretend there is no network (sync refuses to run). */

@@ -2,7 +2,9 @@
 // This is TRANSLITERATION (same sound, other script), not translation: "Ramesh" -> "ರಮೇಶ್" / "रमेश".
 // Only the names are sent to Gemini (no phone numbers, no money). Nothing is saved here.
 import { GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { randomUUID } from 'node:crypto'
 import { errorCode } from './chotu.js'
+import { processMutation } from './sync.js'
 
 const MAX_NAMES = 30
 const MAX_LEN = 80
@@ -107,4 +109,43 @@ export function createTransliterate({ apiKey, model, generate } = {}) {
       return { status, body: { error: code } }
     }
   }
+}
+
+/**
+ * Server start: customers with an empty name_kn / name_hi get them now, in batches of 30.
+ * Each one is saved as a normal versioned edit (device "server"), so it is merged, logged in the
+ * audit log, and pulled by every phone. A spelling that is already there is never overwritten.
+ * Returns how many customers were updated. Never throws.
+ */
+export async function backfillSpellings(db, transliterate) {
+  if (!transliterate) return 0
+  let done = 0
+  try {
+    const todo = db.prepare("SELECT id, name FROM customers WHERE name_kn = '' OR name_hi = ''").all()
+    for (let i = 0; i < todo.length; i += MAX_NAMES) {
+      const chunk = todo.slice(i, i + MAX_NAMES)
+      const names = [...new Set(chunk.map((c) => c.name.normalize('NFC').trim().replace(/\s+/g, ' ')))]
+      const out = await transliterate({ names })
+      if (out.status !== 200) return done // Gemini not available: phones will fill them instead
+      const byName = new Map(out.body.results.map((r) => [r.name, r]))
+      for (const c of chunk) {
+        const row = db.prepare('SELECT * FROM customers WHERE id = ?').get(c.id) // fresh: a phone may have filled it meanwhile
+        const r = byName.get(c.name.normalize('NFC').trim().replace(/\s+/g, ' '))
+        if (!row || row.name !== c.name || !r) continue
+        const changes = {}
+        if (!row.name_kn && r.kn) changes.name_kn = { from: '', to: r.kn }
+        if (!row.name_hi && r.hi) changes.name_hi = { from: '', to: r.hi }
+        if (!Object.keys(changes).length) continue
+        const at = new Date().toISOString()
+        const res = processMutation(db, {
+          mutation_id: randomUUID(), kind: 'customer_update', ref_id: row.id, device_id: 'server', created_at: at,
+          payload: { id: row.id, base_version: row.version, changes, updated_at: at },
+        })
+        if (res.status === 'accepted' || res.status === 'conflict_resolved') done++
+      }
+    }
+  } catch (e) {
+    console.error('[backfill]', String(e?.message ?? e).slice(0, 200))
+  }
+  return done
 }

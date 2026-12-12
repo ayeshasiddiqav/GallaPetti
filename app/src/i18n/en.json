@@ -136,13 +136,28 @@
     "items": " Last items: {{list}}.",
     "upi": "Pay by UPI: {{link}}",
     "upi_note": "UPI link is a demo (simulated).",
-    "send_sms": "Send SMS",
+    "send_sms": "Open SMS app",
     "whatsapp": "WhatsApp",
     "copy": "Copy",
     "copied": "Message copied",
     "no_phone": "No phone number saved. Add one to send a reminder.",
     "save_phone": "Save phone",
-    "no_due": "{{name}} has no due. Nothing to remind."
+    "no_due": "{{name}} has no due. Nothing to remind.",
+    "send_server": "Send SMS",
+    "sending": "Sending SMS…",
+    "sent_server": "SMS sent.",
+    "queued_offline": "No internet. Will send when online.",
+    "or_phone": "Or use this phone:",
+    "use_fallback": "You can still send it with the buttons below.",
+    "too_long": "Message is empty or too long (max 1000 letters).",
+    "err_unverified": "This number is not verified on the Twilio trial account, so the SMS was not sent. Verify the number in Twilio, or send from this phone.",
+    "err_bad_phone": "This phone number cannot get SMS. Please check the number.",
+    "err_region": "Sending SMS to India is not switched on in Twilio (Geo permissions).",
+    "err_blocked": "This customer has blocked SMS from the shop (replied STOP).",
+    "err_setup": "SMS is not set up correctly on the server (Twilio keys or number).",
+    "err_not_setup": "SMS sending is not set up on the server yet.",
+    "err_unknown": "We could not confirm whether this SMS was sent. Please check before sending again.",
+    "err_failed": "The SMS could not be sent."
   },
   "stock": {
     "title": "Stock",
@@ -279,7 +294,9 @@
     "sync_error": "Sync error",
     "duplicate": "Duplicate",
     "conflict": "Conflict",
-    "stock_conflict": "Stock conflict"
+    "stock_conflict": "Stock conflict",
+    "reminder_queued": "Reminder waiting",
+    "reminder_failed": "Reminder failed"
   },
   "judge": {
     "title": "Judge Mode",

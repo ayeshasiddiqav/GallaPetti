@@ -145,3 +145,23 @@ test('an old database file (no name_kn/name_hi columns) is upgraded and keeps it
   assert.deepEqual(upgraded.prepare('SELECT name, name_kn, name_hi FROM customers').get(), { name: 'Old Customer', name_kn: '', name_hi: '' })
   upgraded.close()
 })
+
+test('server backfill: fills only empty spellings, as versioned + logged edits; a no-Gemini server does nothing', async () => {
+  const { backfillSpellings } = await import('../src/transliterate.js')
+  const file = join(dir, 'bf.db')
+  const bdb = openDb(file)
+  const ins = bdb.prepare(`INSERT INTO customers (id,name,name_kn,name_hi,phone,area,credit_limit,created_at,version,updated_at,updated_by,last_seq) VALUES (?,?,?,?,'','',0,'t',1,'t','d',1)`)
+  ins.run('a', 'Ramesh', '', '')
+  ins.run('b', 'Sunita', 'ಸುನೀತಾ (ತಿದ್ದಿದ್ದು)', '') // shopkeeper already typed a Kannada spelling: keep it
+  ins.run('c', 'Done', 'ಡನ್', 'डन')
+  assert.equal(await backfillSpellings(bdb, null), 0)
+  const tr = createTransliterate({ generate: fake([{ name: 'Ramesh', kn: 'ರಮೇಶ್', hi: 'रमेश' }, { name: 'Sunita', kn: 'ಸುನೀತಾ', hi: 'सुनीता' }]) })
+  assert.equal(await backfillSpellings(bdb, tr), 2)
+  const rows = Object.fromEntries(bdb.prepare('SELECT id, name_kn, name_hi, version FROM customers').all().map((r) => [r.id, r]))
+  assert.deepEqual(rows.a, { id: 'a', name_kn: 'ರಮೇಶ್', name_hi: 'रमेश', version: 2 })
+  assert.deepEqual(rows.b, { id: 'b', name_kn: 'ಸುನೀತಾ (ತಿದ್ದಿದ್ದು)', name_hi: 'सुनीता', version: 2 })
+  assert.equal(rows.c.version, 1) // nothing to do
+  assert.equal(bdb.prepare("SELECT COUNT(*) n FROM audit_log WHERE action='customer_update' AND device_id='server'").get().n, 2)
+  assert.equal(await backfillSpellings(bdb, tr), 0) // run again: nothing left
+  bdb.close()
+})

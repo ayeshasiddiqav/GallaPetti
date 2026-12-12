@@ -1,7 +1,14 @@
+import { resolveApiUrl } from '../lib/apiUrl'
+
 // Talking to the sync server. URL and key come from app/.env.local (see app/.env.example).
+// Default URL is "/api": the app's own address, passed on to the server by Vite (vite.config.ts),
+// so it works on localhost, on a phone over Wi-Fi, and through an HTTPS tunnel.
 // Note: anything in a web app can be read by its user, so this key only stops random
 // callers; it is not a real secret. Per-shop login would replace it in production.
-export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000'
+export const API_URL = resolveApiUrl(
+  (import.meta.env.VITE_API_URL as string | undefined) || '/api',
+  typeof location === 'undefined' ? undefined : location.hostname,
+)
 export const API_KEY = (import.meta.env.VITE_API_KEY as string | undefined) || ''
 
 export const hasApiKey = () => API_KEY.length > 0
@@ -85,3 +92,9 @@ export const resetServer = () => call<{ ok: true }>('/admin/reset', { method: 'P
 /** Names in Kannada and Hindi letters (the server asks Gemini; only the names are sent). '' = no good answer. */
 export const transliterateNames = (names: string[]) =>
   call<{ results: { name: string; kn: string; hi: string }[] }>('/transliterate', { method: 'POST', body: JSON.stringify({ names }) }, 30000)
+
+/** What the phone queues for an SMS reminder sent by the server (Twilio). */
+export type SmsPayload = { txn_id: string; customer_id: string; to: string; body: string; due: number }
+export type SmsResult = { status: 'sent' | 'duplicate' | 'failed'; sid?: string; error?: string; twilio?: { code: number | null; message: string; more_info: string | null } }
+/** Throws ApiError for "try later" answers (503 retry, 409 sending, network), so the reminder stays queued. */
+export const sendSms = (p: SmsPayload & { device_id: string }) => call<SmsResult>('/sms/send', { method: 'POST', body: JSON.stringify(p) }, 20000)

@@ -4,7 +4,7 @@ import express from 'express'
 import { resetAll } from './db.js'
 import { pull, push, recentAudit, stats } from './sync.js'
 
-export function createApp({ db, apiKey, chotu, transliterate }) {
+export function createApp({ db, apiKey, chotu, transliterate, sms }) {
   if (!apiKey) throw new Error('API_KEY missing: copy server/.env.example to server/.env and set it')
   const app = express()
   app.use(cors({ allowedHeaders: ['Content-Type', 'x-api-key'] }))
@@ -49,6 +49,13 @@ export function createApp({ db, apiKey, chotu, transliterate }) {
   app.post('/transliterate', async (req, res) => {
     if (!transliterate) return res.status(503).json({ error: 'chotu_no_key' })
     const out = await transliterate(req.body)
+    res.status(out.status).json(out.body)
+  })
+
+  // SMS reminder through Twilio. Idempotent on txn_id (see sms.js).
+  app.post('/sms/send', async (req, res) => {
+    if (!sms) return res.status(503).json({ status: 'retry', error: 'sms_not_setup' })
+    const out = await sms(req.body)
     res.status(out.status).json(out.body)
   })
 

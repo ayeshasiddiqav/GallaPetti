@@ -56,7 +56,7 @@ export type Product = {
 
 export type SyncQueueRow = {
   mutation_id: string // = txn_id for entries, so a retried push is a no-op on the server
-  kind: 'entry' | 'customer_create' | 'customer_update' | 'product_create' | 'product_update'
+  kind: 'entry' | 'customer_create' | 'customer_update' | 'product_create' | 'product_update' | 'sms_send' // sms_send: sent by /sms/send, not /sync/push
   order: number // strictly increasing: the queue is pushed in this order
   ref_id: string
   payload: unknown
@@ -71,7 +71,9 @@ export type AuditAction =
   | 'customer_update'
   | 'product_add'
   | 'product_update'
-  | 'reminder_sent' // SMS / WhatsApp / copied reminder
+  | 'reminder_sent' // SMS / WhatsApp / copied reminder, or SMS sent by the server (Twilio)
+  | 'reminder_queued' // SMS reminder waiting to be sent by the server (e.g. phone offline)
+  | 'reminder_failed' // the server could not send it (e.g. unverified trial number)
   | 'seed' // demo data loaded (Settings > Testing)
   | 'reset' // all data wiped (Settings > Testing)
   | 'sync' // a sync round finished

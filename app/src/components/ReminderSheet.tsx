@@ -1,13 +1,16 @@
-import { Copy, MessageCircle, MessageSquareText } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Check, Copy, Loader2, MessageCircle, MessageSquareText, Send, WifiOff } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { logReminder, updateCustomer } from '../db/actions'
+import { logReminder, queueSms, updateCustomer } from '../db/actions'
+import { db } from '../db/db'
 import type { Customer } from '../db/types'
 import type { LedgerData } from '../db/useLedger'
 import { errorText } from '../lib/errorText'
 import { formatMoney } from '../lib/formatMoney'
 import { isIOS, lastItems, smsLink, upiLink, whatsappLink } from '../lib/reminder'
 import { useShopName } from '../lib/settings'
+import { isOffline, useSyncState } from '../sync/syncStore'
 import { useToast } from '../lib/toastContext'
 import { Button, ErrorLine, Field, NumberInput } from './plain'
 import { Sheet } from './Sheet'
@@ -41,6 +44,18 @@ function Body({ customer, due, data }: { customer: Customer; due: number; data: 
   )
   const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const offline = isOffline(useSyncState())
+  // SMS sent by the server (Twilio): follow this reminder's txn_id in the audit log.
+  const [txn, setTxn] = useState<string | null>(null)
+  const smsState = useLiveQuery(async () => {
+    if (!txn) return null
+    const rows = await db.audit_log.where('ref_id').equals(txn).toArray()
+    const done = rows.find((r) => r.action === 'reminder_sent' || r.action === 'reminder_failed')
+    if (!done) return { s: 'waiting' as const }
+    if (done.action === 'reminder_sent') return { s: 'sent' as const }
+    const a = done.after as { error?: string; twilio?: { code: number | null; message: string } | null } | null
+    return { s: 'failed' as const, error: a?.error ?? 'sms_failed', twilio: a?.twilio ?? null }
+  }, [txn])
 
   if (due <= 0) return <p className="pb-2 text-lg">{t('sms.no_due', { name: dn(customer) })}</p>
 
@@ -74,14 +89,54 @@ function Body({ customer, due, data }: { customer: Customer; due: number; data: 
   const sent = (channel: 'sms' | 'whatsapp' | 'copy') => void logReminder({ customerId: customer.id, channel, due, message })
   const linkClass = 'flex min-h-14 items-center justify-center gap-2 rounded-xl px-5 text-lg font-bold transition-transform active:translate-y-[2px]'
 
+  async function sendFromShop() {
+    try {
+      setError(null)
+      setTxn(await queueSms({ customerId: customer.id, message, due }))
+    } catch (err) {
+      setError(errorText(t, err))
+    }
+  }
+  const failKey = (code: string) => (['sms_unverified', 'sms_bad_phone', 'sms_region', 'sms_blocked', 'sms_setup', 'sms_not_setup', 'sms_unknown'].includes(code) ? `sms.err_${code.slice(4)}` : 'sms.err_failed')
+
   return (
     <div className="grid gap-4">
       <Field label={t('sms.message')}>
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={7} className="w-full rounded-xl border-2 border-parchment-dark bg-cream p-3 text-[17px] leading-relaxed text-ink focus:border-brass focus:outline-none" />
       </Field>
       <p className="text-sm text-ink/60">{t('sms.upi_note')}</p>
+
+      {/* Main way: the shop's server sends the SMS (Twilio). Works offline too: it waits in the queue. */}
+      <Button className="min-h-14 text-lg" disabled={!message.trim() || (!!txn && smsState?.s !== 'failed')} onClick={() => void sendFromShop()}>
+        <Send size={22} aria-hidden="true" /> {t('sms.send_server')}
+      </Button>
+      {smsState && (
+        <p role="status" className={`-mt-1 flex items-start gap-2 rounded-xl px-4 py-3 text-lg ${smsState.s === 'failed' ? 'bg-kumkum/10 text-kumkum' : smsState.s === 'sent' ? 'bg-peacock/10 text-peacock' : 'bg-marigold/20'}`}>
+          {smsState.s === 'sent' && <Check size={24} className="mt-0.5 shrink-0" aria-hidden="true" />}
+          {smsState.s === 'waiting' && (offline ? <WifiOff size={24} className="mt-0.5 shrink-0" aria-hidden="true" /> : <Loader2 size={24} className="mt-0.5 shrink-0 animate-spin" aria-hidden="true" />)}
+          <span>
+            {smsState.s === 'sent' && t('sms.sent_server')}
+            {smsState.s === 'waiting' && (offline ? t('sms.queued_offline') : t('sms.sending'))}
+            {smsState.s === 'failed' && (
+              <>
+                {t(failKey(smsState.error))}
+                {smsState.twilio?.message && (
+                  <span className="block text-sm break-words text-ink/70">
+                    Twilio{smsState.twilio.code ? ` ${smsState.twilio.code}` : ''}: {smsState.twilio.message}
+                  </span>
+                )}
+                <span className="block text-base text-ink/70">{t('sms.use_fallback')}</span>
+              </>
+            )}
+          </span>
+        </p>
+      )}
+      <ErrorLine text={error} />
+
+      {/* Fallback: send from this phone's own SMS app / WhatsApp, or copy. */}
+      <p className="font-bold text-ink/70">{t('sms.or_phone')}</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <a href={smsLink(customer.phone, message, isIOS(navigator.userAgent))} onClick={() => sent('sms')} className={`${linkClass} bg-kumkum text-parchment`}>
+        <a href={smsLink(customer.phone, message, isIOS(navigator.userAgent))} onClick={() => sent('sms')} className={`${linkClass} border-2 border-kumkum bg-cream text-kumkum`}>
           <MessageSquareText size={22} aria-hidden="true" /> {t('sms.send_sms')}
         </a>
         <a href={whatsappLink(customer.phone, message)} target="_blank" rel="noreferrer" onClick={() => sent('whatsapp')} className={`${linkClass} bg-peacock text-parchment`}>

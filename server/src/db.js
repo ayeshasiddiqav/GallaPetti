@@ -57,6 +57,13 @@ CREATE TABLE IF NOT EXISTS applied_mutations (
   mutation_id TEXT PRIMARY KEY, kind TEXT NOT NULL, result TEXT NOT NULL, applied_at TEXT NOT NULL
 );
 
+-- SMS reminders sent through Twilio, one row per txn_id (so a retry never sends twice).
+-- Only the last 4 digits of the phone are kept, never the message.
+CREATE TABLE IF NOT EXISTS sms_log (
+  txn_id TEXT PRIMARY KEY, customer_id TEXT, to_last4 TEXT, status TEXT NOT NULL, -- sending | sent | failed | retry
+  twilio_sid TEXT, error TEXT, detail TEXT, device_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   at TEXT NOT NULL, device_id TEXT, action TEXT NOT NULL, ref_id TEXT,
@@ -74,6 +81,8 @@ export function openDb(file) {
   db.exec(SCHEMA)
   // A database file made before name_kn / name_hi existed gets the two columns added (data is kept).
   const have = db.prepare("SELECT name FROM pragma_table_info('customers')").all().map((r) => r.name)
+  // sms_log made before the 'detail' column (Twilio's own error text) existed: add it.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('sms_log') WHERE name = 'detail'").get()) db.exec('ALTER TABLE sms_log ADD COLUMN detail TEXT')
   for (const col of ['name_kn', 'name_hi']) if (!have.includes(col)) db.exec(`ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`)
   // The server starts EMPTY, like the app. Demo data arrives from a phone
   // (Settings > Testing > Load demo data). Tests call seedDemo() directly.
@@ -129,7 +138,7 @@ export function insertEntry(db, e, receivedAt) {
 /** Testing only: wipe all shop data. seq_counter is kept, so server_seq keeps growing. */
 export function resetAll(db) {
   db.transaction(() => {
-    for (const t of ['entries', 'customers', 'products', 'applied_mutations', 'audit_log']) db.prepare(`DELETE FROM ${t}`).run()
+    for (const t of ['entries', 'customers', 'products', 'applied_mutations', 'audit_log', 'sms_log']) db.prepare(`DELETE FROM ${t}`).run()
     db.prepare('INSERT INTO audit_log (at,device_id,action,ref_id,summary,before,after) VALUES (?,?,?,?,?,?,?)').run(
       new Date().toISOString(), 'server', 'reset', null, 'All shop data wiped (testing)', null, null,
     )

@@ -1,5 +1,5 @@
 import { Loader2, Send, UserPlus, Volume2, VolumeX, WifiOff } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CardStatus, ChotuCard } from '../components/ChotuCard'
 import { MicButton } from '../components/MicButton'
@@ -15,7 +15,8 @@ import { getAllBalances } from '../lib/ledger'
 import type { Nav } from '../lib/routes'
 import { useDisplayName } from '../lib/useDisplayName'
 import { type Audio, speak, stopSpeaking } from '../lib/voice'
-import { isOffline, useSyncState } from '../sync/syncStore'
+import { recheckServer } from '../sync/syncEngine'
+import { isOffline, setSyncState, useSyncState } from '../sync/syncStore'
 
 // One question and Chotu's answer. Newest is shown first, right under the mic.
 type Turn = {
@@ -33,8 +34,12 @@ type Turn = {
 }
 type NewTurn = Partial<Omit<Turn, 'id' | 'status' | 'heard'>> & { heard: string }
 
-// Server answers that mean "Chotu online can't help right now" -> use Chotu Lite for typed text.
+// Answers that mean "Chotu online can't help right now" -> answer typed text with Chotu Lite.
 const FALLBACK = ['chotu_offline', 'chotu_no_key', 'chotu_quota', 'chotu_busy', 'chotu_slow', 'chotu_failed', 'chotu_bad_model']
+// Only these mean the AI itself is unavailable, so the screen switches to offline mode, for 60 s at most.
+// (A network blip or one slow answer must not leave Chotu stuck in offline mode while the server is fine.)
+const AI_DOWN = ['chotu_no_key', 'chotu_quota', 'chotu_busy', 'chotu_bad_model']
+const AI_DOWN_MS = 60_000
 
 // Kept outside the component so the chat survives switching tabs (not saved to disk).
 const memory: { turns: Turn[]; voiceOn: boolean; nextId: number; serverDown: boolean } = { turns: [], voiceOn: true, nextId: 1, serverDown: false }
@@ -44,6 +49,13 @@ export function ChotuScreen({ nav }: { nav: Nav }) {
   const data = useLedger()
   const dn = useDisplayName()
   const offline = isOffline(useSyncState())
+  // While this screen shows offline mode, check every 5 s if the server is back (then the mic returns).
+  useEffect(() => {
+    if (!offline) return
+    void recheckServer()
+    const id = setInterval(() => void recheckServer(), 5000)
+    return () => clearInterval(id)
+  }, [offline])
   const [turns, setTurnsState] = useState(memory.turns)
   const [voiceOn, setVoiceOnState] = useState(memory.voiceOn)
   const [serverDown, setServerDownState] = useState(memory.serverDown)
@@ -66,6 +78,11 @@ export function ChotuScreen({ nav }: { nav: Nav }) {
   const setServerDown = (down: boolean) => {
     memory.serverDown = down
     setServerDownState(down)
+    if (down)
+      setTimeout(() => {
+        memory.serverDown = false
+        setServerDownState(false)
+      }, AI_DOWN_MS)
   }
 
   function addTurn(turn: NewTurn) {
@@ -119,6 +136,7 @@ export function ChotuScreen({ nav }: { nav: Nav }) {
         ...chotuContext(data.customers, data.products, data.entries, lang),
       })
       setServerDown(false)
+      setSyncState({ serverReachable: true }) // Chotu answered, so the server is clearly reachable
       addTurn({
         heard: res.transcript || input.text || '',
         reply: res.error ? null : res.reply,
@@ -128,8 +146,8 @@ export function ChotuScreen({ nav }: { nav: Nav }) {
     } catch (e) {
       const code = e instanceof ChotuError ? e.code : 'chotu_failed'
       if (input.text && FALLBACK.includes(code)) {
-        // Server or Gemini can't be reached: the typed text still works in offline mode.
-        setServerDown(true)
+        // Server or Gemini can't help: the typed text still works in offline mode.
+        if (AI_DOWN.includes(code)) setServerDown(true)
         askLite(input.text)
       } else {
         addTurn({ heard: input.text ?? '', errorKey: chotuErrorKey(code) })

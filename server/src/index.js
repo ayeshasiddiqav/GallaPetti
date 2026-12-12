@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from './app.js'
 import { createChotu } from './chotu.js'
 import { openDb } from './db.js'
-import { createTransliterate } from './transliterate.js'
+import { createSms, createTwilioSender } from './sms.js'
+import { backfillSpellings, createTransliterate } from './transliterate.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const file = process.env.DB_FILE || join(here, '..', 'data', 'galla.db')
@@ -20,6 +21,13 @@ if (!process.env.GEMINI_API_KEY || !process.env.GEMINI_MODEL) console.warn('Chot
 
 const transliterate = createTransliterate({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL })
 
-createApp({ db, apiKey: process.env.API_KEY, chotu, transliterate }).listen(port, () => {
+// Twilio keys also only live in server/.env. Missing keys -> reminders answer "sms_not_setup".
+const send = createTwilioSender({ sid: process.env.TWILIO_ACCOUNT_SID, token: process.env.TWILIO_AUTH_TOKEN, from: process.env.TWILIO_FROM_NUMBER })
+if (!send) console.warn('SMS sending is off: set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER in server/.env')
+const sms = createSms({ db, send })
+
+createApp({ db, apiKey: process.env.API_KEY, chotu, transliterate, sms }).listen(port, () => {
   console.log(`Galla Petti sync server on http://localhost:${port}  (db: ${file})`)
+  // Customers saved before names had Kannada/Hindi spellings: fill them once (phones pull the result).
+  void backfillSpellings(db, transliterate).then((n) => n && console.log(`Backfill: Kannada/Hindi names written for ${n} customer(s)`))
 })

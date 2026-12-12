@@ -20,14 +20,14 @@ const GROUPS: Record<Exclude<Filter, 'all'>, AuditAction[]> = {
   sale: ['credit_sale', 'cash_sale', 'opening_balance'],
   payment: ['payment'],
   stock: ['stock_in', 'stock_adjust', 'product_add'],
-  edit: ['customer_add', 'customer_update', 'product_update', 'reminder_sent'],
+  edit: ['customer_add', 'customer_update', 'product_update', 'reminder_sent', 'reminder_queued', 'reminder_failed'],
   sync: ['sync', 'sync_error', 'duplicate', 'seed', 'reset'],
   conflict: ['conflict', 'stock_conflict'],
 }
 const FILTERS: Filter[] = ['all', 'sale', 'payment', 'stock', 'edit', 'sync', 'conflict']
 
 function tone(a: AuditAction) {
-  if (a === 'conflict' || a === 'stock_conflict' || a === 'sync_error' || a === 'reset') return 'bg-kumkum text-parchment'
+  if (a === 'conflict' || a === 'stock_conflict' || a === 'sync_error' || a === 'reset' || a === 'reminder_failed') return 'bg-kumkum text-parchment'
   if (a === 'payment' || a === 'sync') return 'bg-peacock text-parchment'
   if (a === 'duplicate') return 'bg-marigold text-ink'
   if (a === 'credit_sale' || a === 'cash_sale' || a === 'opening_balance') return 'bg-rosewood-500 text-parchment'
