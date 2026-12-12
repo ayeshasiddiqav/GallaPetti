@@ -1,19 +1,20 @@
 // Screens inside the open galla. Kept as plain state (no router library).
+export type TabName = 'home' | 'stock' | 'chotu' | 'settings'
+
 export type Route =
-  | { name: 'home' }
-  | { name: 'khata' }
+  | { name: TabName }
   | { name: 'customer'; id: string }
-  | { name: 'billing'; customerId?: string }
-  | { name: 'payment'; customerId?: string }
-  | { name: 'stock' }
   | { name: 'history' }
   | { name: 'judge' }
+  // Old screens from the first design (not shown any more; kept until you OK deleting them).
+  | { name: 'khata' }
+  | { name: 'billing'; customerId?: string }
+  | { name: 'payment'; customerId?: string }
 
 export type Nav = {
   go: (r: Route) => void // open a screen (Back returns here)
-  replace: (r: Route) => void // swap the current screen (e.g. after saving)
+  replace: (r: Route) => void // swap the current screen
   back: () => void
-  // After saving: return to r if it is the screen underneath, else swap to r.
-  // (Stops Back from walking through copies of the same customer page.)
-  finish: (r: Route) => void
+  finish: (r: Route) => void // used by the old screens
+  tab: (t: TabName) => void // bottom tab / side bar: start fresh at that tab
 }

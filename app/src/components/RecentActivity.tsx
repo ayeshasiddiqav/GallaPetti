@@ -9,6 +9,7 @@ const LOOK = {
   cash_sale: { Icon: Banknote, color: 'text-ink', bg: 'bg-ink/10', tag: 'Cash sale' },
   stock_in: { Icon: PackagePlus, color: 'text-copper', bg: 'bg-copper/10', tag: 'Stock in' },
   stock_adjust: { Icon: PackagePlus, color: 'text-copper', bg: 'bg-copper/10', tag: 'Adjusted' },
+  opening_balance: { Icon: Banknote, color: 'text-kumkum', bg: 'bg-kumkum/10', tag: 'Old due' },
 } as const
 
 // "Recent activity" on ruled ledger paper: the newest entries from the ledger.

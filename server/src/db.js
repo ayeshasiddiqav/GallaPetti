@@ -11,7 +11,8 @@ const SAMPLE_DIR = join(here, '..', '..', 'docs', 'sample-data')
 export const OPENING_STOCK_AT = '2026-11-01T08:00:00+05:30'
 export const openingStockTxnId = (productId) => 'a' + productId.slice(1)
 
-export const CUSTOMER_FIELDS = ['name', 'phone', 'area', 'credit_limit']
+// name_kn / name_hi = the name written in Kannada / Hindi letters (transliteration). '' = not made yet.
+export const CUSTOMER_FIELDS = ['name', 'name_kn', 'name_hi', 'phone', 'area', 'credit_limit']
 export const PRODUCT_FIELDS = ['name', 'name_kn', 'category', 'unit', 'price', 'low_stock_threshold']
 
 const SCHEMA = `
@@ -40,7 +41,8 @@ CREATE TABLE IF NOT EXISTS entries (
 -- Editable records. field_meta remembers, per field, which version/time/device last
 -- changed it. That is what lets us merge field by field on a conflict.
 CREATE TABLE IF NOT EXISTS customers (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT, area TEXT, credit_limit INTEGER NOT NULL,
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, name_kn TEXT NOT NULL DEFAULT '', name_hi TEXT NOT NULL DEFAULT '',
+  phone TEXT, area TEXT, credit_limit INTEGER NOT NULL,
   created_at TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   field_meta TEXT NOT NULL DEFAULT '{}', last_seq INTEGER NOT NULL
 );
@@ -70,8 +72,11 @@ export function openDb(file) {
   const db = new Database(file)
   db.pragma('journal_mode = WAL')
   db.exec(SCHEMA)
-  const empty = db.prepare('SELECT COUNT(*) n FROM customers').get().n === 0
-  if (empty) seed(db)
+  // A database file made before name_kn / name_hi existed gets the two columns added (data is kept).
+  const have = db.prepare("SELECT name FROM pragma_table_info('customers')").all().map((r) => r.name)
+  for (const col of ['name_kn', 'name_hi']) if (!have.includes(col)) db.exec(`ALTER TABLE customers ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`)
+  // The server starts EMPTY, like the app. Demo data arrives from a phone
+  // (Settings > Testing > Load demo data). Tests call seedDemo() directly.
   return db
 }
 
@@ -79,8 +84,8 @@ function readSample(name) {
   return JSON.parse(readFileSync(join(SAMPLE_DIR, name), 'utf8'))
 }
 
-// Same sample data the phones load, so phones and server start in agreement.
-function seed(db) {
+// Same sample data the phones load (Load demo data). Used by the tests.
+export function seedDemo(db) {
   const customers = readSample('customers.json')
   const products = readSample('products.json')
   const txns = readSample('transactions.json')
@@ -119,4 +124,14 @@ export function insertEntry(db, e, receivedAt) {
     e.payment_mode ?? null, e.device_id, e.created_at, e.note ?? null, receivedAt,
   )
   return seq
+}
+
+/** Testing only: wipe all shop data. seq_counter is kept, so server_seq keeps growing. */
+export function resetAll(db) {
+  db.transaction(() => {
+    for (const t of ['entries', 'customers', 'products', 'applied_mutations', 'audit_log']) db.prepare(`DELETE FROM ${t}`).run()
+    db.prepare('INSERT INTO audit_log (at,device_id,action,ref_id,summary,before,after) VALUES (?,?,?,?,?,?,?)').run(
+      new Date().toISOString(), 'server', 'reset', null, 'All shop data wiped (testing)', null, null,
+    )
+  })()
 }

@@ -46,17 +46,21 @@ Marks: offline+restart 20%, sync/idempotency/conflicts 25%, ledger+inventory int
 - Sync is safe to retry: a failed halfway sync, re-run, gives no duplicates.
 
 ## 5. Features to build (in this order)
-1. UI shell: landing box + open animation + dashboard compartments
-2. Local DB + customers + products + seed sample data from `docs/sample-data/`
-3. Billing (pick items → credit sale or cash) with stock deduction + low-stock alerts
-4. Payments + live customer balances
-5. Sync queue + server + idempotent push/pull + status pill (Offline / Pending n / Synced)
-6. Conflict handling + audit log screen (filter by type, before/after shown)
-7. **Judge Mode panel:** "Simulate offline", "Replay last packet" (duplicate), "Simulate second phone edit" (conflict), live sync log
-8. Reminders: itemised editable draft, share via WhatsApp link (simulated) with simulated UPI link (`upi://pay?...`), clearly marked as simulation
-9. Summaries: daily + monthly credit given, collected, cash flow (charts)
-10. Privacy: 4-digit PIN lock (hashed with Web Crypto SHA-256 + salt, never stored plain), phone numbers masked in lists, server requires an API key header, "export my data" and "wipe device" options
-11. Stretch: Kannada/Hindi voice entry (Web Speech API, feature-detect, graceful fallback)
+**Users:** Indian kirana owners who may not read English. The app must be VERY simple: few screens, big buttons, their own language.
+1. UI shell: landing galla petti box + latch (opens in ≤ 1 s) → plain inside screens. Language picker (English / ಕನ್ನಡ / हिंदी) on first open, saved in `meta`.
+2. **Start empty.** No auto-seed on phone or server. Sample data only via Settings > Testing > "Load demo data" (with confirm); "Reset all data" (with confirm) wipes phone + server.
+3. **Home** (first screen after opening, no scrolling needed for the top part): top bar (shop name, language switch, sync dot green/orange/grey, settings icon); BIG autofocus search (name or phone, any script); big "+ New customer"; "Today" line (udhaar given · received); customers with due, highest first.
+4. **New customer** (bottom sheet): name (required), phone (optional, 10 digits), old due (optional → `opening_balance` entry, append-only, counts in balance). Immediately searchable.
+5. **Customer screen:** name + phone, HUGE due (red owes / green advance / grey zero). 3 big buttons:
+   - "Udhaar": tabs "Amount only" (amount + note) and "With items" (pick stock items + qty, total auto, deducts stock, blocks if not enough).
+   - "Payment received": amount > 0 + Cash/UPI. If more than due → confirm "Save extra ₹X as advance?".
+   - "SMS reminder": editable message in the chosen language (name, shop, due, last items, polite request, SIMULATED `upi://pay` link). `sms:` link (Android `?body=`, iOS `&body=`), WhatsApp (`wa.me`), Copy. Logs `reminder_sent`. No phone → ask to add one.
+   - Simple history (date, +/− amount, items/note), newest first. Edit name/phone (version-based, logged).
+6. **Stock:** item name, big qty left, small Low badge. "+ Add item" (name, price, qty, low alert level). "+ Add stock" per item.
+7. **Navigation:** bottom tabs on phone (Home, Stock, Chotu = "coming soon", Settings); same as a side bar on laptop.
+8. **Settings:** shop name, language, sync now, History (audit log, filter by type, before → after). **Testing:** Load demo data, Reset all data, Judge Mode (simulate offline, replay last packet, simulate second phone edit, live sync log, server record count).
+9. **Sync + audit (unchanged rules, see §4):** every action = entry (or record change) + sync_queue row + audit_log row. Idempotent push by txn_id/mutation_id, ordered pull by server_seq, field-level conflict merge.
+10. Later: summaries (daily/monthly), PIN lock + privacy (masked phones in lists, export, wipe), Chotu (voice entry, Kannada/Hindi).
 
 ## 6. Tech stack
 - App: installable **PWA** — Vite + React + TypeScript in `app/`
@@ -68,26 +72,30 @@ Marks: offline+restart 20%, sync/idempotency/conflicts 25%, ledger+inventory int
 - Deploy: app on Vercel (HTTPS needed for install + offline)
 - Folders: `app/src/{components,screens,db,sync,lib}`, `server/`, `docs/` (sample data, test cases)
 
-## 7. Brand & UI (judges decide in 10 seconds)
-**Concept: the app IS a galla petti.** Royal Indian heritage — a Mughal-era rosewood cash box with brass fittings — mixed with bold retro Indian poster typography.
+## 7. Brand & UI
+**Two looks:** the landing box keeps the royal heritage style (rosewood galla petti with brass, poster title, faint sunburst). **Inside the app is clean and plain** so shopkeepers can read it.
 
-**Landing screen**
-- Centred closed rosewood galla petti: wood grain via layered CSS gradients, brass edges, brass corner plates, brass latch. Built in CSS/SVG, crafted and realistic, not cartoonish.
-- Title **"Galla Petti"** in the display style below; line under it: **"Open your galla"**.
-- Background: aubergine with a **very, very faint** rotating sunburst (vintage red/cream rays) — conic-gradient, opacity 0.03–0.05, slow rotation (~120s per turn), plus subtle paper-grain noise. It must be barely noticeable.
-- Tap/click latch → latch flips up → lid swings open in 3D (perspective + rotateX) → zoom into the box → dashboard fades in. ≤ 1.8s, 60fps, weighty easing `cubic-bezier(0.22, 1, 0.36, 1)`. Skip button. Respect prefers-reduced-motion. Faster version after first open.
+**Landing screen (unchanged style)**
+- Centred closed rosewood galla petti: wood grain, brass edges, corner plates, brass latch. CSS/SVG, crafted, not cartoonish.
+- Title **"Galla Petti"** (Rakkas poster style: haldi fill, ink outline, ink + kumkum stacked shadow); tagline "Open your galla" (translated).
+- Aubergine background, very faint slow sunburst (opacity 0.03–0.05) + paper grain.
+- Tap latch → latch flips → lid opens in 3D → zoom → inside screens. **≤ 1 s total.** Skip button. Respect prefers-reduced-motion.
 
-**Dashboard = inside of the box**
-- Sections are compartments with brass knob details: Khata, Billing, Stock, Sync, History, Reminders, Summary, Judge Mode.
-- Top tray: today's credit given, collected, cash in hand — numbers count up.
-- Sync status pill always visible.
-- Phone: compartments stack in a tall box. Laptop: wide open-box layout. Same app, layout adapts.
+**Inside screens (plain)**
+- Cream background (`parchment`), cards `cream`, dark `ink` text. Base font 17–18px. Buttons ≥ 48px tall. Lots of spacing.
+- Brand colours only as accents: rosewood header bar with brass edge, brass highlights, **kumkum = due / main action**, **peacock = paid / received**, marigold = low stock / pending.
+- No heavy wood textures or decorations inside. No clutter: show only what the shopkeeper needs.
+- Forms open as bottom sheets on phone (centred box on laptop). Toasts are dark paper slips.
+- Sync dot: green synced, orange pending/syncing, grey offline, red error.
 
-**Typography (Google Fonts)**
-- **Display (title, big headings):** Rakkas — retro Indian-poster feel with flair. Style it like a vintage poster: fill `haldi`, a thin `ink` outline, and a stacked offset shadow (`ink` then `kumkum`) for a 3D printed look. Use only for the title and a few hero headings.
-- **Sub-headings / taglines:** Rozha One (high-contrast poster serif; also supports Devanagari).
-- **Body / UI:** Hanken Grotesk. Money uses `font-variant-numeric: tabular-nums`, ₹ with Indian grouping (₹1,25,000).
-- **Kannada:** Noto Sans Kannada. **Hindi:** Rozha One or Noto Sans Devanagari.
+**Languages**
+- react-i18next with `app/src/i18n/en.json`, `kn.json`, `hi.json`. **Every visible string uses `t()`** (no hard-coded text). All three files have the same keys (tested).
+- Customer and item names stay exactly as typed. ₹ in Indian format (₹1,25,000), tabular numbers.
+- Stored audit-log summaries and the Judge Mode sync log are technical records and stay in English.
+
+**Typography (self-hosted @fontsource, works offline)**
+- Display (landing title only): Rakkas. Headings: Rozha One. Body/UI: Hanken Grotesk.
+- Kannada: Noto Sans Kannada. Hindi: Noto Sans Devanagari (Rozha One also has Devanagari).
 
 **Colours**
 | Token | Hex | Use |
@@ -103,20 +111,16 @@ Marks: offline+restart 20%, sync/idempotency/conflicts 25%, ledger+inventory int
 | brass-light | #E8C77A | Brass shine, focus rings |
 | marigold | #F28C28 | Accent, pending sync, alerts |
 | copper | #D36228 | Secondary accent, charts |
-| parchment | #F5E9D3 | Ledger pages, cards |
+| parchment | #F5E9D3 | Inside page background |
+| cream | #FFFAF1 | Cards, inputs on the inside screens |
 | parchment-dark | #E6D3B1 | Ledger lines, dividers |
 | ink | #1B1A2E | Text on parchment, outlines |
 | peacock | #0E5C46 | Success, synced, payments received |
 | jade | #7BBFA0 | Online indicator |
 
-Status: synced = peacock, pending = marigold, offline = brass, error/conflict = kumkum.
+Status: synced = peacock/jade, pending = marigold, offline = grey/brass, error/conflict = kumkum.
 
-**Details & motion**
-- Brass = gradient brass → brass-light → brass. Thin Mughal floral/jaali SVG line art in brass at low opacity on compartment lids.
-- Small carved-wood corners (6–10px). Warm deep shadows (aubergine/rosewood), never grey.
-- Buttons press down like brass buttons. Toasts slide like paper slips. Smooth screen transitions.
-- Big tap targets, readable for shopkeepers. Works on any phone width and laptop. No console errors.
-- **Don'ts:** no purple/blue tech gradients, no glassmorphism, no emoji as icons, no default system fonts, no neon, nothing that looks like a generic AI template.
+**Don'ts:** no purple/blue tech gradients, no glassmorphism, no emoji as icons, no default system fonts, no neon, nothing that looks like a generic AI template, no English-only text inside the app.
 
 ## 8. Code style
 - Small readable components, one per file. Clear names. Short comments in simple English explaining *why*.

@@ -1,7 +1,8 @@
 // Sync logic, kept apart from Express so tests can call it and judges can read it.
 import { CUSTOMER_FIELDS, PRODUCT_FIELDS, insertEntry, nextSeq } from './db.js'
 
-const ENTRY_TYPES = ['credit_sale', 'cash_sale', 'payment', 'stock_in', 'stock_adjust']
+// opening_balance = a customer's old due from before the app (counts in the balance).
+const ENTRY_TYPES = ['credit_sale', 'cash_sale', 'payment', 'stock_in', 'stock_adjust', 'opening_balance']
 
 function audit(db, row) {
   db.prepare('INSERT INTO audit_log (at,device_id,action,ref_id,summary,before,after) VALUES (?,?,?,?,?,?,?)').run(
@@ -21,9 +22,9 @@ export function stockOf(db, productId) {
   return r.stock
 }
 
-/** Customer balance = credit sales − payments (computed, never stored). */
+/** Customer balance = old due + credit sales − payments (computed, never stored). */
 export function balanceOf(db, customerId) {
-  return db.prepare(`SELECT COALESCE(SUM(CASE type WHEN 'credit_sale' THEN amount WHEN 'payment' THEN -amount ELSE 0 END),0) b
+  return db.prepare(`SELECT COALESCE(SUM(CASE type WHEN 'credit_sale' THEN amount WHEN 'opening_balance' THEN amount WHEN 'payment' THEN -amount ELSE 0 END),0) b
     FROM entries WHERE customer_id = ?`).get(customerId).b
 }
 
@@ -81,10 +82,22 @@ function pushCustomerCreate(db, m, now) {
   if (!c || typeof c.id !== 'string' || typeof c.name !== 'string')
     return { mutation_id: m.mutation_id, status: 'rejected', error: 'Bad customer' }
   if (db.prepare('SELECT 1 FROM customers WHERE id = ?').get(c.id)) return { mutation_id: m.mutation_id, status: 'duplicate' }
-  db.prepare(`INSERT INTO customers (id,name,phone,area,credit_limit,created_at,version,updated_at,updated_by,last_seq)
-    VALUES (?,?,?,?,?,?,1,?,?,?)`).run(c.id, c.name, c.phone ?? '', c.area ?? '', c.credit_limit ?? 0, c.created_at, c.updated_at ?? c.created_at, m.device_id, nextSeq(db))
+  const text = (v) => (typeof v === 'string' ? v : '')
+  db.prepare(`INSERT INTO customers (id,name,name_kn,name_hi,phone,area,credit_limit,created_at,version,updated_at,updated_by,last_seq)
+    VALUES (?,?,?,?,?,?,?,?,1,?,?,?)`).run(c.id, c.name, text(c.name_kn), text(c.name_hi), c.phone ?? '', c.area ?? '', c.credit_limit ?? 0, c.created_at, c.updated_at ?? c.created_at, m.device_id, nextSeq(db))
   audit(db, { at: now, device_id: m.device_id, action: 'customer_add', ref_id: c.id, summary: `Customer added: ${c.name}`, before: null, after: c })
   return { mutation_id: m.mutation_id, status: 'accepted', record: publicRow(db.prepare('SELECT * FROM customers WHERE id = ?').get(c.id)) }
+}
+
+function pushProductCreate(db, m, now) {
+  const p = m.payload
+  if (!p || typeof p.id !== 'string' || typeof p.name !== 'string' || !Number.isInteger(p.price))
+    return { mutation_id: m.mutation_id, status: 'rejected', error: 'Bad product' }
+  if (db.prepare('SELECT 1 FROM products WHERE id = ?').get(p.id)) return { mutation_id: m.mutation_id, status: 'duplicate' }
+  db.prepare(`INSERT INTO products (id,name,name_kn,category,unit,price,low_stock_threshold,version,updated_at,updated_by,last_seq)
+    VALUES (?,?,?,?,?,?,?,1,?,?,?)`).run(p.id, p.name, p.name_kn ?? '', p.category ?? '', p.unit ?? '', p.price, p.low_stock_threshold ?? 0, p.updated_at ?? now, m.device_id, nextSeq(db))
+  audit(db, { at: now, device_id: m.device_id, action: 'product_add', ref_id: p.id, summary: `Item added: ${p.name}`, before: null, after: p })
+  return { mutation_id: m.mutation_id, status: 'accepted', record: publicRow(db.prepare('SELECT * FROM products WHERE id = ?').get(p.id)) }
 }
 
 function publicRow(row) {
@@ -116,6 +129,7 @@ function pushEdit(db, m, now, table, fields, label) {
   for (const [field, change] of Object.entries(p.changes)) {
     if (!fields.includes(field)) continue // unknown field: ignored, never written
     const to = change && typeof change === 'object' && 'to' in change ? change.to : change
+    if ((field === 'name_kn' || field === 'name_hi') && typeof to !== 'string') continue // spellings must be text
     const fm = meta[field] // who last changed this field on the server
     const changedByOthers = fm && fm.version > p.base_version
     if (!changedByOthers) {
@@ -183,6 +197,7 @@ export function processMutation(db, m) {
     let res
     if (m.kind === 'entry') res = pushEntry(db, m, now)
     else if (m.kind === 'customer_create') res = pushCustomerCreate(db, m, now)
+    else if (m.kind === 'product_create') res = pushProductCreate(db, m, now)
     else if (m.kind === 'customer_update') res = pushEdit(db, m, now, 'customers', CUSTOMER_FIELDS, 'Customer')
     else if (m.kind === 'product_update') res = pushEdit(db, m, now, 'products', PRODUCT_FIELDS, 'Product')
     else res = { mutation_id: m.mutation_id, status: 'rejected', error: `Unknown kind ${m.kind}` }

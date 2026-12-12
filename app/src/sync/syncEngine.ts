@@ -54,7 +54,7 @@ async function applyPushResults(rows: SyncQueueRow[], results: PushResult[], cou
       // Server's merged record is the truth (unless this phone has a newer edit still queued).
       const newerEdit = await db.sync_queue.filter((q) => q.ref_id === row.ref_id && q.mutation_id !== row.mutation_id).count()
       if (res.record && !newerEdit) {
-        if (row.kind === 'product_update') await db.products.put(res.record as Product)
+        if (row.kind === 'product_update' || row.kind === 'product_create') await db.products.put(res.record as Product)
         else await db.customers.put(res.record as Customer)
       }
 
@@ -168,7 +168,7 @@ async function pullAll(): Promise<{ newEntries: number; records: number }> {
 
 // A simple lock: jobs run one after another, never at the same time.
 let lock: Promise<unknown> = Promise.resolve()
-function withLock<T>(job: () => Promise<T>): Promise<T> {
+export function withLock<T>(job: () => Promise<T>): Promise<T> {
   const p = lock.then(job)
   lock = p.catch(() => undefined)
   return p
@@ -269,7 +269,7 @@ export function setForcedOffline(on: boolean) {
 
 function requireOnline() {
   const s = getSyncState()
-  if (s.forcedOffline || !navigator.onLine) throw new Error('Turn off offline mode first')
+  if (s.forcedOffline || !navigator.onLine) throw new Error('judge.err_offline')
 }
 
 /** Send the last pushed packet AGAIN, exactly as it was. Server must answer "duplicate". */
@@ -277,7 +277,7 @@ export async function replayLastPacket(): Promise<{ total: number; duplicates: n
   requireOnline()
   await syncNow('before replay')
   const packet = (await db.meta.get('last_packet'))?.value as Packet | undefined
-  if (!packet || !packet.mutations.length) throw new Error('Nothing sent yet: save a sale or payment and sync first')
+  if (!packet || !packet.mutations.length) throw new Error('judge.err_nothing_sent')
   addLog('info', `Replay: resending last packet (${packet.mutations.length} change${packet.mutations.length > 1 ? 's' : ''}) unchanged`)
   const { results } = await pushPacket(packet)
   const duplicates = results.filter((r) => r.status === 'duplicate').length
@@ -313,9 +313,9 @@ export type SimulatedConflict = {
 export async function simulateSecondPhoneEdit(): Promise<SimulatedConflict> {
   requireOnline()
   await syncNow('before simulation') // start from the same version as the server
-  if ((await db.sync_queue.count()) > 0) throw new Error('Some changes are still unsynced; check the server is running')
+  if ((await db.sync_queue.count()) > 0) throw new Error('judge.err_unsynced')
   const customer = (await db.customers.get('c0000000-0000-4000-8000-000000000001')) ?? (await db.customers.orderBy('name').first())
-  if (!customer) throw new Error('No customers')
+  if (!customer) throw new Error('judge.err_no_customers')
 
   // Under the lock, so auto-sync cannot push our edit before phone-B's lands.
   return withLock(async () => {
@@ -323,7 +323,7 @@ export async function simulateSecondPhoneEdit(): Promise<SimulatedConflict> {
       credit_limit: customer.credit_limit + 1000,
       area: customer.area.endsWith(' (edited)') ? customer.area.replace(' (edited)', '') : `${customer.area} (edited)`,
     })
-    if (!mine) throw new Error('Nothing to change')
+    if (!mine) throw new Error('err.unknown')
     const bAt = new Date(Date.parse(mine.payload.updated_at) + 2000).toISOString()
     const newPhone = '9' + String(Math.floor(Math.random() * 1e9)).padStart(9, '0')
     const phoneB: EditPayload = {

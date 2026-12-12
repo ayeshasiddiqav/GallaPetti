@@ -3,19 +3,22 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { GallaPettiBox } from '../components/GallaPettiBox'
 import { PosterTitle } from '../components/PosterTitle'
 import { ScreenFrame } from '../components/ScreenFrame'
-import { SyncPill } from '../components/SyncPill'
-import { WEIGHTY_EASE, hasOpenedBefore } from '../lib/motion'
+import { useTranslation } from 'react-i18next'
+import { SyncDot } from '../components/SyncDot'
+import { WEIGHTY_EASE } from '../lib/motion'
 
 // Landing: the closed galla petti. Tap it -> latch flips, lid opens,
 // camera zooms into the box, then the parent shows the dashboard.
 export function LandingScreen({ onOpened }: { onOpened: () => void }) {
+  const { t, i18n } = useTranslation()
   const reduce = useReducedMotion()
   const [opening, setOpening] = useState(false)
   const [zoom, setZoom] = useState(1)
   const timer = useRef<number | undefined>(undefined)
 
-  // Full animation the first time; ~45% faster after that.
-  const [speed] = useState(() => (hasOpenedBefore() ? 0.55 : 1))
+  // Half-speed version of the full animation: the box is open in under 1 second
+  // (shopkeepers open it many times a day).
+  const speed = 0.5
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
@@ -30,8 +33,8 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
       return
     }
     setOpening(true)
-    // Hand over to the dashboard while the zoom is finishing. The dashboard's
-    // own 0.35s fade makes the total ≈ 1.8s (≈ 1s on the fast version).
+    // Hand over to the inside screens while the zoom is finishing:
+    // 1450 × 0.5 = 725 ms, plus the 0.2 s fade in App = under 1 s in total.
     timer.current = window.setTimeout(onOpened, 1450 * speed)
   }
 
@@ -39,7 +42,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
     // Title + tagline + box + hint form one group, centred vertically.
     <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-6 py-16">
       <ScreenFrame />
-      <SyncPill className="absolute top-8 right-8 z-30" />
+      <SyncDot className="absolute top-6 right-6 z-30" />
 
       {/* Title fades up and away as the box opens */}
       <motion.header
@@ -47,10 +50,10 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
         animate={opening ? { opacity: 0, y: -24 } : { opacity: 1, y: 0 }}
         transition={{ duration: 0.4 * speed, ease: WEIGHTY_EASE }}
       >
-        <PosterTitle text="Galla Petti" className="text-[4rem] sm:text-8xl" />
+        <PosterTitle text={t('app.name')} className="text-[4rem] sm:text-8xl" />
         <p className="mt-3 flex items-center justify-center gap-3 font-poster text-xl text-parchment/85 sm:text-2xl">
           <span className="h-px w-8 bg-gradient-to-r from-transparent to-brass sm:w-14" />
-          Open your galla
+          {t('landing.tagline')}
           <span className="h-px w-8 bg-gradient-to-l from-transparent to-brass sm:w-14" />
         </p>
       </motion.header>
@@ -66,7 +69,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
         <button
           type="button"
           onClick={open}
-          aria-label="Open your galla"
+          aria-label={t('landing.tagline')}
           className={`gp-idle relative block cursor-pointer rounded-lg ${opening ? 'gp-idle--paused' : ''}`}
         >
           <GallaPettiBox opening={opening} speed={speed} zoom={zoom} />
@@ -74,11 +77,12 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
       </div>
 
       <motion.p
-        className="relative z-10 mt-12 text-xs tracking-[0.28em] text-brass-light/65 uppercase sm:mt-14 sm:text-sm"
+        // Wide letter spacing only for English: it breaks Kannada/Hindi letters apart.
+        className={`relative z-10 mt-12 text-xs text-brass-light/65 sm:mt-14 sm:text-sm ${i18n.language === 'en' ? 'tracking-[0.28em] uppercase' : ''}`}
         animate={{ opacity: opening ? 0 : 1 }}
         transition={{ duration: 0.25 }}
       >
-        Tap the latch
+        {t('landing.tap')}
       </motion.p>
 
       {/* Warm light from the open box floods the screen, then the dashboard fades in */}
@@ -100,7 +104,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
         onClick={onOpened}
         className="absolute right-8 bottom-[max(2rem,env(safe-area-inset-bottom))] z-30 rounded-full border border-brass/50 px-4 py-2 text-sm font-semibold text-brass-light/90 transition-colors hover:border-brass-light hover:text-brass-light"
       >
-        Skip
+        {t('landing.skip')}
       </button>
     </main>
   )

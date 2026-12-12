@@ -30,12 +30,12 @@ export function sumItems(items: LineItem[]): number {
 
 /** How much one entry changes a customer's balance (+ owes more, − owes less). */
 function balanceEffect(e: Entry): number {
-  if (e.type === 'credit_sale') return e.amount
+  if (e.type === 'credit_sale' || e.type === 'opening_balance') return e.amount
   if (e.type === 'payment') return -e.amount
   return 0 // cash sales and stock changes do not touch the khata
 }
 
-/** Customer balance = credit sales − payments. Positive = customer owes the shop. */
+/** Customer balance = old due + credit sales − payments. Positive = customer owes the shop. */
 export function getBalance(entries: Entry[], customerId: string): number {
   let total = 0
   for (const e of uniqueEntries(entries)) {
@@ -175,4 +175,20 @@ export function customerHistory(entries: Entry[], customerId: string): HistoryRo
     rows.push({ entry: e, change, balanceAfter: running })
   }
   return rows
+}
+
+export type PaymentCheck =
+  | { ok: false; reason: 'not_positive' }
+  | { ok: true; advance: number } // advance > 0: more than the due, must be confirmed
+
+/**
+ * Check a payment before saving. Amount must be a whole number above 0.
+ * If it is more than the due, `advance` says how much extra would become an advance,
+ * so the screen can ask "Save extra ₹X as advance?" first.
+ * (Bug fix: a ₹6,000 payment typed instead of ₹600 on a ₹636 due was saved
+ *  silently and showed a balance of −5,364.)
+ */
+export function checkPayment(due: number, amount: number): PaymentCheck {
+  if (!Number.isInteger(amount) || amount <= 0) return { ok: false, reason: 'not_positive' }
+  return { ok: true, advance: Math.max(0, amount - Math.max(0, due)) }
 }

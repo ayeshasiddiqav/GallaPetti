@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createApp } from '../src/app.js'
-import { openDb } from '../src/db.js'
+import { openDb, seedDemo } from '../src/db.js'
 import { balanceOf, stockOf } from '../src/sync.js'
 
 const KEY = 'test-key'
@@ -20,6 +20,7 @@ let dir, db, server, base
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'galla-test-'))
   db = openDb(join(dir, 't.db'))
+  seedDemo(db) // the sample shop, same as a phone's "Load demo data"
   server = createApp({ db, apiKey: KEY }).listen(0)
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${server.address().port}`
@@ -153,4 +154,41 @@ test('pull returns changes after "since", in server_seq order', async () => {
   assert.equal(p.latest_seq, p.entries[1].server_seq)
   const all = (await api('/sync/pull?since=0')).body.entries.map((e) => e.server_seq)
   assert.deepEqual(all, [...all].sort((a, b) => a - b))
+})
+
+test('server starts empty without demo data', () => {
+  const d = openDb(join(dir, 'empty.db'))
+  assert.equal(d.prepare('SELECT COUNT(*) n FROM entries').get().n, 0)
+  assert.equal(d.prepare('SELECT COUNT(*) n FROM customers').get().n, 0)
+  d.close()
+})
+
+test('old due (opening_balance) counts in the balance; replay is a duplicate', async () => {
+  const before = balanceOf(db, CUST2)
+  const m = entryMut('phone-A', { type: 'opening_balance', customer_id: CUST2, amount: 750, note: 'Old due' })
+  assert.equal((await pushAs('phone-A', [m])).body.results[0].status, 'accepted')
+  assert.equal((await pushAs('phone-A', [m])).body.results[0].status, 'duplicate')
+  assert.equal(balanceOf(db, CUST2), before + 750)
+})
+
+test('new item (product_create) is stored once and pulled by other phones', async () => {
+  const id = randomUUID()
+  const m = { mutation_id: randomUUID(), kind: 'product_create', ref_id: id, device_id: 'phone-A', created_at: new Date().toISOString(),
+    payload: { id, name: 'Jaggery', price: 60, low_stock_threshold: 3, updated_at: new Date().toISOString() } }
+  assert.equal((await pushAs('phone-A', [m])).body.results[0].status, 'accepted')
+  assert.equal((await pushAs('phone-A', [m])).body.results[0].status, 'duplicate')
+  const p = (await api('/sync/pull?since=0')).body.products.find((x) => x.id === id)
+  assert.equal(p.name, 'Jaggery')
+})
+
+test('reset (testing) wipes shop data but server_seq keeps growing', async () => {
+  const seqBefore = (await api('/stats')).body.latest_seq
+  assert.equal((await api('/admin/reset', {}, 'wrong')).status, 401)
+  assert.equal((await api('/admin/reset', {})).status, 200)
+  const s = (await api('/stats')).body
+  assert.equal(s.entries, 0)
+  assert.equal(s.customers, 0)
+  await pushAs('phone-A', [payment('phone-A', 5)])
+  const e = (await api('/sync/pull?since=0')).body.entries[0]
+  assert.ok(e.server_seq > seqBefore)
 })

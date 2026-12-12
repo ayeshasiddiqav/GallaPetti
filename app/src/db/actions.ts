@@ -10,10 +10,19 @@ import { newId } from '../lib/uuid'
 import { db, getDeviceId } from './db'
 import type { AuditRow, Customer, EditPayload, Entry, LineItem, Product, SyncQueueRow } from './types'
 
-/** A problem the shopkeeper should see (bad input, not enough stock...). */
-export class LedgerError extends Error {}
+/**
+ * A problem the shopkeeper should see (bad input, not enough stock...).
+ * `message` is a translation key like "err.amount"; `params` fill in its {{placeholders}}.
+ */
+export class LedgerError extends Error {
+  params: Record<string, unknown>
+  constructor(key: string, params: Record<string, unknown> = {}) {
+    super(key)
+    this.params = params
+  }
+}
 
-const TABLES = () => [db.entries, db.customers, db.products, db.sync_queue, db.audit_log]
+export const TABLES = () => [db.entries, db.customers, db.products, db.sync_queue, db.audit_log]
 
 function isWholePositive(n: number) {
   return Number.isInteger(n) && n > 0
@@ -24,7 +33,7 @@ function isWholePositive(n: number) {
  * already queued), so the server receives changes in exactly the order they happened.
  * Always called inside the action's transaction.
  */
-async function enqueue(kind: SyncQueueRow['kind'], mutationId: string, refId: string, payload: unknown, deviceId: string, at: string) {
+export async function enqueue(kind: SyncQueueRow['kind'], mutationId: string, refId: string, payload: unknown, deviceId: string, at: string) {
   const last = await db.sync_queue.orderBy('order').last()
   const order = Math.max(Date.now() * 1000, (last?.order ?? 0) + 1)
   const row: SyncQueueRow = { mutation_id: mutationId, kind, order, ref_id: refId, payload, device_id: deviceId, created_at: at, status: 'pending' }
@@ -62,22 +71,22 @@ export type SaleResult = { entry: Entry; lowStock: { name: string; stock: number
 export async function saveSale(input: SaleInput): Promise<SaleResult> {
   const deviceId = await getDeviceId()
   return db.transaction('rw', TABLES(), async () => {
-    if (input.items.length === 0) throw new LedgerError('Add at least one item')
-    if (input.mode === 'credit' && !input.customerId) throw new LedgerError('Pick a customer for a credit sale')
+    if (input.items.length === 0) throw new LedgerError('err.no_items')
+    if (input.mode === 'credit' && !input.customerId) throw new LedgerError('err.not_found')
 
     const [entries, products] = await Promise.all([db.entries.toArray(), db.products.toArray()])
     const byId = new Map(products.map((p) => [p.id, p]))
     let customer: Customer | undefined
     if (input.customerId) {
       customer = await db.customers.get(input.customerId)
-      if (!customer) throw new LedgerError('Customer not found')
+      if (!customer) throw new LedgerError('err.not_found')
     }
 
     // Price is taken from the product now and frozen into the entry.
     const items: LineItem[] = input.items.map((i) => {
       const p = byId.get(i.productId)
-      if (!p) throw new LedgerError('Item not found')
-      if (!isWholePositive(i.qty)) throw new LedgerError(`Quantity for ${p.name} must be a whole number above 0`)
+      if (!p) throw new LedgerError('err.not_found')
+      if (!isWholePositive(i.qty)) throw new LedgerError('err.qty')
       return { product_id: p.id, qty: i.qty, unit_price: p.price }
     })
 
@@ -85,7 +94,7 @@ export async function saveSale(input: SaleInput): Promise<SaleResult> {
     const problems = checkStock(entries, products, items)
     if (problems.length > 0) {
       const p = byId.get(problems[0]!.productId)!
-      throw new LedgerError(`${p.name}: ${problems[0]!.message}`)
+      throw new LedgerError('err.stock', { name: p.name, n: problems[0]!.available })
     }
 
     const entry: Entry = {
@@ -125,9 +134,9 @@ export async function saveSale(input: SaleInput): Promise<SaleResult> {
 export async function savePayment(input: { customerId: string; amount: number; mode: 'cash' | 'upi'; note?: string }): Promise<Entry> {
   const deviceId = await getDeviceId()
   return db.transaction('rw', TABLES(), async () => {
-    if (!isWholePositive(input.amount)) throw new LedgerError('Amount must be a whole number of rupees above 0')
+    if (!isWholePositive(input.amount)) throw new LedgerError('err.amount')
     const customer = await db.customers.get(input.customerId)
-    if (!customer) throw new LedgerError('Customer not found')
+    if (!customer) throw new LedgerError('err.not_found')
     const entries = await db.entries.toArray()
     const before = getBalance(entries, customer.id)
 
@@ -155,9 +164,9 @@ export async function saveStockIn(input: { productId: string; qty: number; unitC
   const deviceId = await getDeviceId()
   return db.transaction('rw', TABLES(), async () => {
     const p = await db.products.get(input.productId)
-    if (!p) throw new LedgerError('Item not found')
-    if (!isWholePositive(input.qty)) throw new LedgerError('Quantity must be a whole number above 0')
-    if (!Number.isInteger(input.unitCost) || input.unitCost < 0) throw new LedgerError('Cost must be a whole number (or 0)')
+    if (!p) throw new LedgerError('err.not_found')
+    if (!isWholePositive(input.qty)) throw new LedgerError('err.qty')
+    if (!Number.isInteger(input.unitCost) || input.unitCost < 0) throw new LedgerError('err.amount')
     const before = getStock(await db.entries.toArray(), p.id)
 
     const entry: Entry = {
@@ -182,7 +191,7 @@ export async function saveStockAdjust(input: { productId: string; delta: number;
   const deviceId = await getDeviceId()
   return db.transaction('rw', TABLES(), async () => {
     const p = await db.products.get(input.productId)
-    if (!p) throw new LedgerError('Item not found')
+    if (!p) throw new LedgerError('err.not_found')
     if (!Number.isInteger(input.delta) || input.delta === 0) throw new LedgerError('Change must be a whole number, not 0')
     if (!input.reason.trim()) throw new LedgerError('Write a reason (e.g. damaged, expired, recount)')
     const before = getStock(await db.entries.toArray(), p.id)
@@ -207,26 +216,50 @@ export async function saveStockAdjust(input: { productId: string; delta: number;
 
 // ---------------- Editable records ----------------
 
-export type NewCustomerInput = { name: string; phone: string; area: string; creditLimit: number }
+export type NewCustomerInput = { name: string; nameKn?: string; nameHi?: string; phone?: string; openingDue?: number; area?: string; creditLimit?: number }
 
+/** Mobile number check: empty is allowed (phone is optional), else 10 digits starting 6-9. */
+function cleanPhone(raw: string | undefined): string {
+  const phone = (raw ?? '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '')
+  if (phone && !/^[6-9]\d{9}$/.test(phone)) throw new LedgerError('err.phone')
+  return phone
+}
+
+/** A spelling of the name in another script: just tidy spaces ('' = none yet). */
+function cleanSpelling(raw: string | undefined): string {
+  return (raw ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').slice(0, 80)
+}
+
+async function assertPhoneFree(phone: string, exceptId?: string) {
+  if (phone && (await db.customers.filter((c) => c.phone === phone && c.id !== exceptId).count()) > 0) throw new LedgerError('err.phone_taken')
+}
+
+/**
+ * Add a customer. Optional old due (money they owed before this app) is saved as an
+ * append-only `opening_balance` entry, so it counts in the balance and syncs like any entry.
+ * Error messages are translation keys (err.*), shown with t() by the screen.
+ */
 export async function addCustomer(input: NewCustomerInput): Promise<Customer> {
   const deviceId = await getDeviceId()
   return db.transaction('rw', TABLES(), async () => {
     const name = input.name.trim().replace(/\s+/g, ' ')
-    const phone = input.phone.replace(/\D/g, '')
-    if (name.length < 2) throw new LedgerError('Enter the customer name')
-    if (phone && !/^[6-9]\d{9}$/.test(phone)) throw new LedgerError('Phone must be a 10-digit mobile number')
-    if (!Number.isInteger(input.creditLimit) || input.creditLimit < 0) throw new LedgerError('Credit limit must be a whole number (or 0)')
-    if (phone && (await db.customers.filter((c) => c.phone === phone).count()) > 0)
-      throw new LedgerError('A customer with this phone number already exists')
+    if (name.length < 1) throw new LedgerError('err.name')
+    const phone = cleanPhone(input.phone)
+    const creditLimit = input.creditLimit ?? 0
+    const openingDue = input.openingDue ?? 0
+    if (!Number.isInteger(creditLimit) || creditLimit < 0) throw new LedgerError('err.amount')
+    if (!Number.isInteger(openingDue) || openingDue < 0) throw new LedgerError('err.amount')
+    await assertPhoneFree(phone)
 
     const at = nowIso()
     const customer: Customer = {
       id: newId(),
       name,
+      name_kn: cleanSpelling(input.nameKn),
+      name_hi: cleanSpelling(input.nameHi),
       phone,
-      area: input.area.trim(),
-      credit_limit: input.creditLimit,
+      area: (input.area ?? '').trim(),
+      credit_limit: creditLimit,
       created_at: at,
       version: 1,
       updated_at: at,
@@ -234,8 +267,101 @@ export async function addCustomer(input: NewCustomerInput): Promise<Customer> {
     }
     await db.customers.add(customer)
     await enqueue('customer_create', newId(), customer.id, customer, deviceId, at)
-    await db.audit_log.add({ at, device_id: deviceId, action: 'customer_add', ref_id: customer.id, summary: `Added customer ${name}`, before: null, after: customer })
+    await db.audit_log.add({ at, device_id: deviceId, action: 'customer_add', ref_id: customer.id, summary: `Added customer ${name}`, before: null, after: { name, name_kn: customer.name_kn, name_hi: customer.name_hi, phone } })
+
+    if (openingDue > 0) {
+      const entry: Entry = {
+        ...baseEntry('opening_balance', deviceId),
+        customer_id: customer.id,
+        items: [],
+        amount: openingDue,
+        payment_mode: null,
+        note: 'Old due',
+      }
+      await writeEntry(entry, { summary: `Old due ₹${openingDue} for ${name}`, before: { balance: 0 }, after: { balance: openingDue } })
+    }
     return customer
+  })
+}
+
+/** Udhaar without items: just an amount and an optional note. */
+export async function saveCreditAmount(input: { customerId: string; amount: number; note?: string }): Promise<Entry> {
+  const deviceId = await getDeviceId()
+  return db.transaction('rw', TABLES(), async () => {
+    if (!isWholePositive(input.amount)) throw new LedgerError('err.amount')
+    const customer = await db.customers.get(input.customerId)
+    if (!customer) throw new LedgerError('err.not_found')
+    const before = getBalance(await db.entries.toArray(), customer.id)
+    const entry: Entry = {
+      ...baseEntry('credit_sale', deviceId),
+      customer_id: customer.id,
+      items: [],
+      amount: input.amount,
+      payment_mode: null,
+      note: input.note?.trim() || null,
+    }
+    await writeEntry(entry, {
+      summary: `Udhaar ₹${entry.amount} to ${customer.name}${entry.note ? ` (${entry.note})` : ''}`,
+      before: { balance: before },
+      after: { balance: before + entry.amount },
+    })
+    return entry
+  })
+}
+
+/** New item in the shop. Starting quantity is saved as a stock_in entry (stock is never stored). */
+export async function addProduct(input: { name: string; price: number; qty: number; lowAlert: number }): Promise<Product> {
+  const deviceId = await getDeviceId()
+  return db.transaction('rw', TABLES(), async () => {
+    const name = input.name.trim().replace(/\s+/g, ' ')
+    if (!name) throw new LedgerError('err.item_name')
+    for (const n of [input.price, input.qty, input.lowAlert]) if (!Number.isInteger(n) || n < 0) throw new LedgerError('err.amount')
+    if ((await db.products.filter((p) => p.name.toLowerCase() === name.toLowerCase()).count()) > 0) throw new LedgerError('err.item_exists')
+
+    const at = nowIso()
+    const product: Product = {
+      id: newId(),
+      name,
+      name_kn: '',
+      category: '',
+      unit: '',
+      price: input.price,
+      low_stock_threshold: input.lowAlert,
+      version: 1,
+      updated_at: at,
+      updated_by: deviceId,
+    }
+    await db.products.add(product)
+    await enqueue('product_create', newId(), product.id, product, deviceId, at)
+    await db.audit_log.add({ at, device_id: deviceId, action: 'product_add', ref_id: product.id, summary: `Added item ${name} (₹${input.price})`, before: null, after: { name, price: input.price, low_alert: input.lowAlert } })
+
+    if (input.qty > 0) {
+      const entry: Entry = {
+        ...baseEntry('stock_in', deviceId),
+        customer_id: null,
+        items: [{ product_id: product.id, qty: input.qty, unit_price: 0 }],
+        amount: 0,
+        payment_mode: null,
+        note: 'Opening stock',
+      }
+      await writeEntry(entry, { summary: `Stock in: ${input.qty} ${name}`, before: { stock: { [name]: 0 } }, after: { stock: { [name]: input.qty } } })
+    }
+    return product
+  })
+}
+
+/** A reminder was sent (SMS / WhatsApp / copied). Not money, so audit log only. */
+export async function logReminder(input: { customerId: string; channel: 'sms' | 'whatsapp' | 'copy'; due: number; message: string }) {
+  const deviceId = await getDeviceId()
+  const c = await db.customers.get(input.customerId)
+  await db.audit_log.add({
+    at: nowIso(),
+    device_id: deviceId,
+    action: 'reminder_sent',
+    ref_id: input.customerId,
+    summary: `Reminder (${input.channel}) to ${c?.name ?? 'customer'} for ₹${input.due}`,
+    before: null,
+    after: { channel: input.channel, due: input.due, message: input.message },
   })
 }
 
@@ -245,7 +371,7 @@ export async function setLowStockThreshold(productId: string, threshold: number)
   return db.transaction('rw', TABLES(), async () => {
     if (!Number.isInteger(threshold) || threshold < 0) throw new LedgerError('Alert level must be a whole number (or 0)')
     const p = await db.products.get(productId)
-    if (!p) throw new LedgerError('Item not found')
+    if (!p) throw new LedgerError('err.not_found')
     if (p.low_stock_threshold === threshold) return p
 
     const at = nowIso()
@@ -271,7 +397,7 @@ export async function setLowStockThreshold(productId: string, threshold: number)
   })
 }
 
-export type CustomerEdit = Partial<Pick<Customer, 'name' | 'phone' | 'area' | 'credit_limit'>>
+export type CustomerEdit = Partial<Pick<Customer, 'name' | 'name_kn' | 'name_hi' | 'phone' | 'area' | 'credit_limit'>>
 
 /**
  * Edit a customer's details. Only the fields that really changed are sent, each with
@@ -282,9 +408,21 @@ export async function updateCustomer(id: string, edit: CustomerEdit): Promise<{ 
   const deviceId = await getDeviceId()
   return db.transaction('rw', TABLES(), async () => {
     const c = await db.customers.get(id)
-    if (!c) throw new LedgerError('Customer not found')
-    if (edit.name !== undefined && edit.name.trim().length < 2) throw new LedgerError('Enter the customer name')
-    if (edit.phone !== undefined && edit.phone && !/^[6-9]\d{9}$/.test(edit.phone)) throw new LedgerError('Phone must be a 10-digit mobile number')
+    if (!c) throw new LedgerError('err.not_found')
+    if (edit.name !== undefined) {
+      edit = { ...edit, name: edit.name.trim().replace(/\s+/g, ' ') }
+      if (!edit.name) throw new LedgerError('err.name')
+    }
+    for (const k of ['name_kn', 'name_hi'] as const) if (edit[k] !== undefined) edit = { ...edit, [k]: cleanSpelling(edit[k]) }
+    // The name changed but its Kannada/Hindi spelling was left as it was: that spelling is now out of date.
+    // Clear it, so the old spelling is never shown for the new name; it is made again when online.
+    if (edit.name !== undefined && edit.name !== c.name) {
+      for (const k of ['name_kn', 'name_hi'] as const) if (edit[k] === undefined || edit[k] === c[k]) edit = { ...edit, [k]: '' }
+    }
+    if (edit.phone !== undefined) {
+      edit = { ...edit, phone: cleanPhone(edit.phone) }
+      await assertPhoneFree(edit.phone!, id)
+    }
     if (edit.credit_limit !== undefined && (!Number.isInteger(edit.credit_limit) || edit.credit_limit < 0))
       throw new LedgerError('Credit limit must be a whole number (or 0)')
 

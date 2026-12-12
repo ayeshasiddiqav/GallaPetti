@@ -43,6 +43,8 @@ const ENTRY_TYPES = ['credit_sale', 'cash_sale', 'payment', 'stock_in', 'stock_a
 export function buildSeed(raw: { customers: RawCustomer[]; products: RawProduct[]; transactions: RawTransaction[] }) {
   const customers: Customer[] = raw.customers.map((c) => ({
     ...c,
+    name_kn: '', // filled by the app when online (transliteration)
+    name_hi: '',
     version: 1,
     updated_at: c.created_at,
     updated_by: 'seed',

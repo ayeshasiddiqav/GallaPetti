@@ -1,12 +1,14 @@
 // Talking to the sync server. URL and key come from app/.env.local (see app/.env.example).
 // Note: anything in a web app can be read by its user, so this key only stops random
 // callers; it is not a real secret. Per-shop login would replace it in production.
-const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000'
-const API_KEY = (import.meta.env.VITE_API_KEY as string | undefined) || ''
+export const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000'
+export const API_KEY = (import.meta.env.VITE_API_KEY as string | undefined) || ''
 
 export const hasApiKey = () => API_KEY.length > 0
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  status?: number // the server's HTTP status, if it answered
+}
 
 async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
   const ctrl = new AbortController()
@@ -17,7 +19,11 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): 
       signal: ctrl.signal,
       headers: { 'content-type': 'application/json', 'x-api-key': API_KEY, ...init.headers },
     })
-    if (!res.ok) throw new ApiError(`Server said ${res.status}${res.status === 401 ? ' (check VITE_API_KEY)' : ''}`)
+    if (!res.ok) {
+      const err = new ApiError(`Server said ${res.status}${res.status === 401 ? ' (check VITE_API_KEY)' : ''}`)
+      err.status = res.status
+      throw err
+    }
     return (await res.json()) as T
   } catch (e) {
     if (e instanceof ApiError) throw e
@@ -72,3 +78,10 @@ export const pullSince = (since: number) =>
 
 export type ServerStats = { entries: number; customers: number; products: number; audit: number; conflicts: number; latest_seq: number }
 export const getStats = () => call<ServerStats>('/stats')
+
+/** Testing only (Settings > Testing > Reset all data): wipes the server's shop data. */
+export const resetServer = () => call<{ ok: true }>('/admin/reset', { method: 'POST', body: '{}' })
+
+/** Names in Kannada and Hindi letters (the server asks Gemini; only the names are sent). '' = no good answer. */
+export const transliterateNames = (names: string[]) =>
+  call<{ results: { name: string; kn: string; hi: string }[] }>('/transliterate', { method: 'POST', body: JSON.stringify({ names }) }, 30000)

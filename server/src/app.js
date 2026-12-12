@@ -1,13 +1,14 @@
 // The Express app. Built by a function so tests can start it on a random port with a temp DB.
 import cors from 'cors'
 import express from 'express'
+import { resetAll } from './db.js'
 import { pull, push, recentAudit, stats } from './sync.js'
 
-export function createApp({ db, apiKey }) {
+export function createApp({ db, apiKey, chotu, transliterate }) {
   if (!apiKey) throw new Error('API_KEY missing: copy server/.env.example to server/.env and set it')
   const app = express()
   app.use(cors({ allowedHeaders: ['Content-Type', 'x-api-key'] }))
-  app.use(express.json({ limit: '2mb' }))
+  app.use(express.json({ limit: '4mb' }))
 
   // Health check has no key, so the phone can ping it to see if the server is reachable.
   app.get('/health', (_req, res) => res.json({ ok: true, time: new Date().toISOString() }))
@@ -29,6 +30,26 @@ export function createApp({ db, apiKey }) {
     const since = Number(req.query.since ?? 0)
     if (!Number.isInteger(since) || since < 0) return res.status(400).json({ error: 'since must be a whole number' })
     res.json(pull(db, since))
+  })
+
+  // Testing only (Settings > Testing > Reset all data). Still needs the API key.
+  app.post('/admin/reset', (_req, res) => {
+    resetAll(db)
+    res.json({ ok: true })
+  })
+
+  // Chotu (AI helper). Only suggests an action; the app saves it after the user confirms.
+  app.post('/chotu', async (req, res) => {
+    if (!chotu) return res.status(503).json({ error: 'chotu_no_key' })
+    const out = await chotu(req.body)
+    res.status(out.status).json(out.body)
+  })
+
+  // Names in Kannada / Hindi letters (transliteration). Same Gemini setup as Chotu; saves nothing.
+  app.post('/transliterate', async (req, res) => {
+    if (!transliterate) return res.status(503).json({ error: 'chotu_no_key' })
+    const out = await transliterate(req.body)
+    res.status(out.status).json(out.body)
   })
 
   app.get('/stats', (_req, res) => res.json(stats(db)))

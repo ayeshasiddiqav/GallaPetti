@@ -2,7 +2,8 @@
 
 // Ledger entries are APPEND-ONLY: never edited or deleted. Balances and stock
 // are always computed from them (see lib/ledger.ts).
-export type EntryType = 'credit_sale' | 'cash_sale' | 'payment' | 'stock_in' | 'stock_adjust'
+// opening_balance = old due the customer already owed before using this app (counts in balance).
+export type EntryType = 'credit_sale' | 'cash_sale' | 'payment' | 'stock_in' | 'stock_adjust' | 'opening_balance'
 
 export type LineItem = {
   product_id: string
@@ -27,7 +28,9 @@ export type Entry = {
 // Editable records carry version / updated_at / updated_by for conflict merging (step 6).
 export type Customer = {
   id: string
-  name: string
+  name: string // exactly as typed (original)
+  name_kn: string // the same name in Kannada letters ('' = not made yet)
+  name_hi: string // the same name in Hindi (Devanagari) letters ('' = not made yet)
   phone: string
   area: string
   credit_limit: number
@@ -53,7 +56,7 @@ export type Product = {
 
 export type SyncQueueRow = {
   mutation_id: string // = txn_id for entries, so a retried push is a no-op on the server
-  kind: 'entry' | 'customer_create' | 'customer_update' | 'product_update'
+  kind: 'entry' | 'customer_create' | 'customer_update' | 'product_create' | 'product_update'
   order: number // strictly increasing: the queue is pushed in this order
   ref_id: string
   payload: unknown
@@ -66,8 +69,11 @@ export type AuditAction =
   | EntryType
   | 'customer_add'
   | 'customer_update'
+  | 'product_add'
   | 'product_update'
-  | 'seed'
+  | 'reminder_sent' // SMS / WhatsApp / copied reminder
+  | 'seed' // demo data loaded (Settings > Testing)
+  | 'reset' // all data wiped (Settings > Testing)
   | 'sync' // a sync round finished
   | 'sync_error' // sync failed (will retry) or the server rejected an item
   | 'duplicate' // server said "already have this" (replay / retry)

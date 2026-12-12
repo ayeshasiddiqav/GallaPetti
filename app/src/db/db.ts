@@ -1,9 +1,4 @@
 import Dexie, { type EntityTable } from 'dexie'
-import customersJson from '../../../docs/sample-data/customers.json'
-import productsJson from '../../../docs/sample-data/products.json'
-import transactionsJson from '../../../docs/sample-data/transactions.json'
-import { buildSeed, type RawCustomer, type RawProduct, type RawTransaction } from '../lib/seedData'
-import { nowIso } from '../lib/time'
 import { newId } from '../lib/uuid'
 import type { AuditRow, Customer, Entry, MetaRow, Product, SyncQueueRow } from './types'
 
@@ -39,28 +34,22 @@ class GallaDB extends Dexie {
         for (const r of rows) await tx.table('sync_queue').update(r.mutation_id, { order: Date.parse(r.created_at) * 1000 + i++ })
       })
 
-    // 'populate' runs ONCE, when the database is first created on this phone.
-    // So the sample data is loaded on first run only, and never twice.
-    this.on('populate', async (tx) => {
-      const deviceId = newId()
-      const seed = buildSeed({
-        customers: customersJson as RawCustomer[],
-        products: productsJson as RawProduct[],
-        transactions: transactionsJson as RawTransaction[],
+    // v3: customers get name_kn / name_hi (the name in Kannada / Hindi letters). Old rows start empty,
+    // and the app fills them in when online (sync/transliterate.ts).
+    this.version(3)
+      .stores({})
+      .upgrade(async (tx) => {
+        await tx.table('customers').toCollection().modify((c) => {
+          c.name_kn ??= ''
+          c.name_hi ??= ''
+        })
       })
-      await tx.table('meta').add({ key: 'device_id', value: deviceId })
-      await tx.table('customers').bulkAdd(seed.customers)
-      await tx.table('products').bulkAdd(seed.products)
-      await tx.table('entries').bulkAdd(seed.entries)
-      await tx.table('audit_log').add({
-        at: nowIso(),
-        device_id: deviceId,
-        action: 'seed',
-        ref_id: null,
-        summary: `Loaded sample data: ${seed.customers.length} customers, ${seed.products.length} products, ${seed.entries.length} entries (incl. opening stock)`,
-        before: null,
-        after: { customers: seed.customers.length, products: seed.products.length, entries: seed.entries.length },
-      } satisfies AuditRow)
+
+    // 'populate' runs ONCE, when the database is first created on this phone.
+    // The app starts EMPTY: only this phone's id is created. Sample data is loaded
+    // only on purpose, from Settings > Testing > Load demo data (db/testing.ts).
+    this.on('populate', async (tx) => {
+      await tx.table('meta').add({ key: 'device_id', value: newId() })
     })
   }
 }

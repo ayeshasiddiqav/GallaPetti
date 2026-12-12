@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Entry, LineItem } from '../src/db/types.ts'
 import {
+  checkPayment,
   checkStock,
   customerHistory,
   getAllBalances,
@@ -162,4 +163,37 @@ test('customer history running balance ends at the customer balance', () => {
     const last = rows.at(-1)?.balanceAfter ?? 0
     assert.equal(last, getBalance(entries, c.id), c.name)
   }
+})
+
+test('BUG −5,364: ₹6,000 paid on a ₹636 due must ask before saving ₹5,364 as advance', () => {
+  const nasreen = customerId('Nasreen Banu Dharwadkar')
+  const due = getBalance(entries, nasreen)
+  assert.equal(due, 636)
+  const check = checkPayment(due, 6000)
+  assert.equal(check.ok, true)
+  assert.equal(check.ok && check.advance, 5364) // screen asks "Save extra ₹5,364 as advance?"
+  assert.deepEqual(checkPayment(due, 600), { ok: true, advance: 0 }) // normal payment: no question
+  assert.deepEqual(checkPayment(due, 636), { ok: true, advance: 0 }) // exact due: no question
+  assert.deepEqual(checkPayment(due, 0), { ok: false, reason: 'not_positive' })
+  assert.deepEqual(checkPayment(due, -50), { ok: false, reason: 'not_positive' })
+  assert.deepEqual(checkPayment(due, 12.5), { ok: false, reason: 'not_positive' })
+  // Customer already has an advance (due < 0): the whole payment is extra.
+  assert.deepEqual(checkPayment(-100, 50), { ok: true, advance: 50 })
+})
+
+test('old due (opening_balance) adds to the balance and shows in history', () => {
+  const id = 'new-customer'
+  const list = [newEntry('opening_balance', null, [], 750), newEntry('payment', null, [], 200)].map((e) => ({ ...e, customer_id: id }))
+  assert.equal(getBalance(list, id), 550)
+  assert.equal(getAllBalances(list).get(id), 550)
+  const h = customerHistory(list, id)
+  assert.deepEqual(h.map((r) => r.balanceAfter), [750, 550])
+  // Old due is not "udhaar given today"
+  assert.equal(monthlySummary(list, list[0]!.created_at.slice(0, 7)).creditGiven, 0)
+})
+
+test('udhaar without items (amount only) adds to balance and does not touch stock', () => {
+  const e = { ...newEntry('credit_sale', null, [], 300), customer_id: 'x' }
+  assert.equal(getBalance([e], 'x'), 300)
+  assert.equal(getStock([...entries, e], productId('Moong Dal')), getStock(entries, productId('Moong Dal')))
 })
