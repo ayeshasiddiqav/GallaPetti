@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App icon: a closed rosewood galla petti with brass trim -->
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8A3324"/>
+      <stop offset="0.5" stop-color="#5A2318"/>
+      <stop offset="1" stop-color="#2E140D"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8A5A22"/>
+      <stop offset="0.45" stop-color="#E8C77A"/>
+      <stop offset="1" stop-color="#C28840"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="#240816"/>
+  <!-- lid -->
+  <rect x="86" y="150" width="340" height="80" rx="14" fill="url(#wood)" stroke="url(#brass)" stroke-width="10"/>
+  <!-- body -->
+  <rect x="86" y="230" width="340" height="150" rx="14" fill="url(#wood)" stroke="url(#brass)" stroke-width="10"/>
+  <!-- latch -->
+  <rect x="226" y="200" width="60" height="86" rx="12" fill="url(#brass)"/>
+  <circle cx="256" cy="262" r="9" fill="#2E140D"/>
+</svg>
