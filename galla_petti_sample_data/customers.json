@@ -1,0 +1,122 @@
+[
+  {
+    "id": "c0000000-0000-4000-8000-000000000001",
+    "name": "Basavaraj Patil",
+    "phone": "9000011001",
+    "area": "Vidyanagar",
+    "credit_limit": 8000,
+    "created_at": "2026-11-02T10:00:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000002",
+    "name": "Shobha Hiremath",
+    "phone": "9000011002",
+    "area": "Keshwapur",
+    "credit_limit": 5000,
+    "created_at": "2026-11-02T11:20:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000003",
+    "name": "Mohammed Rafiq Shaikh",
+    "phone": "9000011003",
+    "area": "Old Hubballi",
+    "credit_limit": 6000,
+    "created_at": "2026-11-03T09:40:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000004",
+    "name": "Savitri Kulkarni",
+    "phone": "9000011004",
+    "area": "Gokul Road",
+    "credit_limit": 10000,
+    "created_at": "2026-11-03T15:05:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000005",
+    "name": "Ramesh Naik",
+    "phone": "9000011005",
+    "area": "Unkal",
+    "credit_limit": 4000,
+    "created_at": "2026-11-04T08:30:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000006",
+    "name": "Fatima Bi Mulla",
+    "phone": "9000011006",
+    "area": "Ghantikeri",
+    "credit_limit": 3000,
+    "created_at": "2026-11-05T12:15:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000007",
+    "name": "Joseph D'Souza",
+    "phone": "9000011007",
+    "area": "Deshpande Nagar",
+    "credit_limit": 7000,
+    "created_at": "2026-11-05T17:45:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000008",
+    "name": "Sunita Sharma",
+    "phone": "9000011008",
+    "area": "Navanagar",
+    "credit_limit": 2500,
+    "created_at": "2026-11-06T09:10:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000009",
+    "name": "Mallikarjun Gudi",
+    "phone": "9000011009",
+    "area": "Keshwapur",
+    "credit_limit": 9000,
+    "created_at": "2026-11-06T14:30:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000010",
+    "name": "Nasreen Banu Dharwadkar",
+    "phone": "9000011010",
+    "area": "Hosur",
+    "credit_limit": 3500,
+    "created_at": "2026-11-07T10:50:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000011",
+    "name": "Anita Fernandes",
+    "phone": "9000011011",
+    "area": "Vidyanagar",
+    "credit_limit": 5000,
+    "created_at": "2026-11-08T11:00:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000012",
+    "name": "Vijay Yadav",
+    "phone": "9000011012",
+    "area": "Gokul Road",
+    "credit_limit": 4500,
+    "created_at": "2026-11-08T16:25:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000013",
+    "name": "Lakshmi Bhajantri",
+    "phone": "9000011013",
+    "area": "Unkal",
+    "credit_limit": 1500,
+    "created_at": "2026-11-09T09:55:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000014",
+    "name": "Imran Jamadar",
+    "phone": "9000011014",
+    "area": "Old Hubballi",
+    "credit_limit": 6500,
+    "created_at": "2026-11-10T13:10:00+05:30"
+  },
+  {
+    "id": "c0000000-0000-4000-8000-000000000015",
+    "name": "Parvati Hugar",
+    "phone": "9000011015",
+    "area": "Navanagar",
+    "credit_limit": 1000,
+    "created_at": "2026-11-11T10:35:00+05:30"
+  }
+]

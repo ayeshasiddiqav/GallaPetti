@@ -1,0 +1,302 @@
+[
+  {
+    "id": "b0000000-0000-4000-8000-000000000001",
+    "name": "Sona Masoori Rice",
+    "name_kn": "ಸೋನಾ ಮಸೂರಿ ಅಕ್ಕಿ",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 58,
+    "stock": 120,
+    "low_stock_threshold": 20
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000002",
+    "name": "Wheat Atta",
+    "name_kn": "ಗೋಧಿ ಹಿಟ್ಟು",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 44,
+    "stock": 80,
+    "low_stock_threshold": 15
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000003",
+    "name": "Toor Dal",
+    "name_kn": "ತೊಗರಿ ಬೇಳೆ",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 165,
+    "stock": 40,
+    "low_stock_threshold": 10
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000004",
+    "name": "Jowar",
+    "name_kn": "ಜೋಳ",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 52,
+    "stock": 60,
+    "low_stock_threshold": 10
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000005",
+    "name": "Sugar",
+    "name_kn": "ಸಕ್ಕರೆ",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 48,
+    "stock": 70,
+    "low_stock_threshold": 15
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000006",
+    "name": "Poha",
+    "name_kn": "ಅವಲಕ್ಕಿ",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 60,
+    "stock": 30,
+    "low_stock_threshold": 8
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000007",
+    "name": "Moong Dal",
+    "name_kn": "ಹೆಸರು ಬೇಳೆ",
+    "category": "Grains",
+    "unit": "kg",
+    "price": 120,
+    "stock": 25,
+    "low_stock_threshold": 8
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000008",
+    "name": "Sunflower Oil",
+    "name_kn": "ಸೂರ್ಯಕಾಂತಿ ಎಣ್ಣೆ",
+    "category": "Oil",
+    "unit": "litre",
+    "price": 135,
+    "stock": 50,
+    "low_stock_threshold": 12
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000009",
+    "name": "Groundnut Oil",
+    "name_kn": "ಶೇಂಗಾ ಎಣ್ಣೆ",
+    "category": "Oil",
+    "unit": "litre",
+    "price": 190,
+    "stock": 25,
+    "low_stock_threshold": 8
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000010",
+    "name": "Coconut Oil",
+    "name_kn": "ಕೊಬ್ಬರಿ ಎಣ್ಣೆ",
+    "category": "Oil",
+    "unit": "litre",
+    "price": 240,
+    "stock": 4,
+    "low_stock_threshold": 6
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000011",
+    "name": "Nandini Milk 500 ml",
+    "name_kn": "ನಂದಿನಿ ಹಾಲು",
+    "category": "Dairy",
+    "unit": "packet",
+    "price": 28,
+    "stock": 60,
+    "low_stock_threshold": 20
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000012",
+    "name": "Nandini Curd 500 g",
+    "name_kn": "ನಂದಿನಿ ಮೊಸರು",
+    "category": "Dairy",
+    "unit": "packet",
+    "price": 32,
+    "stock": 40,
+    "low_stock_threshold": 15
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000013",
+    "name": "Amul Butter 100 g",
+    "name_kn": "ಅಮುಲ್ ಬೆಣ್ಣೆ",
+    "category": "Dairy",
+    "unit": "packet",
+    "price": 62,
+    "stock": 8,
+    "low_stock_threshold": 6
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000014",
+    "name": "Nandini Ghee 500 ml",
+    "name_kn": "ನಂದಿನಿ ತುಪ್ಪ",
+    "category": "Dairy",
+    "unit": "packet",
+    "price": 320,
+    "stock": 3,
+    "low_stock_threshold": 4
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000015",
+    "name": "Parle-G Biscuit",
+    "name_kn": "ಪಾರ್ಲೆ-ಜಿ ಬಿಸ್ಕತ್ತು",
+    "category": "Snacks",
+    "unit": "packet",
+    "price": 10,
+    "stock": 100,
+    "low_stock_threshold": 24
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000016",
+    "name": "Lays Chips",
+    "name_kn": "ಲೇಸ್ ಚಿಪ್ಸ್",
+    "category": "Snacks",
+    "unit": "packet",
+    "price": 20,
+    "stock": 50,
+    "low_stock_threshold": 15
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000017",
+    "name": "Kurkure",
+    "name_kn": "ಕುರ್ಕುರೆ",
+    "category": "Snacks",
+    "unit": "packet",
+    "price": 20,
+    "stock": 45,
+    "low_stock_threshold": 15
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000018",
+    "name": "Mixture",
+    "name_kn": "ಮಿಕ್ಸ್ಚರ್",
+    "category": "Snacks",
+    "unit": "packet",
+    "price": 40,
+    "stock": 30,
+    "low_stock_threshold": 10
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000019",
+    "name": "Maggi Noodles",
+    "name_kn": "ಮ್ಯಾಗಿ ನೂಡಲ್ಸ್",
+    "category": "Snacks",
+    "unit": "packet",
+    "price": 16,
+    "stock": 80,
+    "low_stock_threshold": 20
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000020",
+    "name": "Lux Soap",
+    "name_kn": "ಲಕ್ಸ್ ಸಾಬೂನು",
+    "category": "Soap & Care",
+    "unit": "piece",
+    "price": 40,
+    "stock": 60,
+    "low_stock_threshold": 15
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000021",
+    "name": "Surf Excel 500 g",
+    "name_kn": "ಸರ್ಫ್ ಎಕ್ಸೆಲ್",
+    "category": "Soap & Care",
+    "unit": "packet",
+    "price": 70,
+    "stock": 30,
+    "low_stock_threshold": 10
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000022",
+    "name": "Colgate Toothpaste",
+    "name_kn": "ಕೊಲ್ಗೇಟ್ ಟೂತ್‌ಪೇಸ್ಟ್",
+    "category": "Soap & Care",
+    "unit": "piece",
+    "price": 55,
+    "stock": 40,
+    "low_stock_threshold": 10
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000023",
+    "name": "Vim Dishwash Bar",
+    "name_kn": "ವಿಮ್ ಪಾತ್ರೆ ಸಾಬೂನು",
+    "category": "Soap & Care",
+    "unit": "piece",
+    "price": 20,
+    "stock": 50,
+    "low_stock_threshold": 12
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000024",
+    "name": "Red Label Tea 250 g",
+    "name_kn": "ಚಹಾ ಪುಡಿ",
+    "category": "Beverages",
+    "unit": "packet",
+    "price": 135,
+    "stock": 25,
+    "low_stock_threshold": 8
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000025",
+    "name": "Bru Coffee 100 g",
+    "name_kn": "ಕಾಫಿ ಪುಡಿ",
+    "category": "Beverages",
+    "unit": "packet",
+    "price": 85,
+    "stock": 5,
+    "low_stock_threshold": 6
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000026",
+    "name": "Thums Up 750 ml",
+    "name_kn": "ಥಮ್ಸ್ ಅಪ್",
+    "category": "Beverages",
+    "unit": "piece",
+    "price": 40,
+    "stock": 36,
+    "low_stock_threshold": 12
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000027",
+    "name": "Turmeric Powder 100 g",
+    "name_kn": "ಅರಿಶಿನ ಪುಡಿ",
+    "category": "Spices",
+    "unit": "packet",
+    "price": 35,
+    "stock": 40,
+    "low_stock_threshold": 10
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000028",
+    "name": "Byadgi Chilli Powder",
+    "name_kn": "ಬ್ಯಾಡಗಿ ಮೆಣಸಿನಕಾಯಿ ಪುಡಿ",
+    "category": "Spices",
+    "unit": "kg",
+    "price": 650,
+    "stock": 15,
+    "low_stock_threshold": 5
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000029",
+    "name": "Salt 1 kg",
+    "name_kn": "ಉಪ್ಪು",
+    "category": "Spices",
+    "unit": "packet",
+    "price": 28,
+    "stock": 80,
+    "low_stock_threshold": 20
+  },
+  {
+    "id": "b0000000-0000-4000-8000-000000000030",
+    "name": "Mustard Seeds",
+    "name_kn": "ಸಾಸಿವೆ",
+    "category": "Spices",
+    "unit": "kg",
+    "price": 140,
+    "stock": 2,
+    "low_stock_threshold": 3
+  }
+]
