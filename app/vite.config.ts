@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Let the dev server read the seed files in ../docs/sample-data
+  server: { fs: { allow: ['.', '../docs'] } },
   plugins: [
     react(),
     tailwindcss(),

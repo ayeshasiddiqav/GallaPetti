@@ -1,9 +1,10 @@
 // A small round polished-brass knob (like on a drawer).
-export function BrassKnob({ size = 14 }: { size?: number }) {
+// The parent adds the hover shine through className.
+export function BrassKnob({ size = 14, className = '' }: { size?: number; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-block rounded-full"
+      className={`relative inline-block rounded-full ${className}`}
       style={{
         width: size,
         height: size,

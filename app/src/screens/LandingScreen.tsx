@@ -1,6 +1,9 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { GallaPettiBox } from '../components/GallaPettiBox'
+import { PosterTitle } from '../components/PosterTitle'
+import { ScreenFrame } from '../components/ScreenFrame'
+import { SyncPill } from '../components/SyncPill'
 import { WEIGHTY_EASE, hasOpenedBefore } from '../lib/motion'
 
 // Landing: the closed galla petti. Tap it -> latch flips, lid opens,
@@ -33,44 +36,49 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
   }
 
   return (
-    <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4 py-10">
+    // Title + tagline + box + hint form one group, centred vertically.
+    <main className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-6 py-16">
+      <ScreenFrame />
+      <SyncPill className="absolute top-8 right-8 z-30" />
+
       {/* Title fades up and away as the box opens */}
       <motion.header
-        className="relative z-10 mb-10 text-center sm:mb-14"
+        className="relative z-10 mb-[54px] text-center sm:mb-[78px]"
         animate={opening ? { opacity: 0, y: -24 } : { opacity: 1, y: 0 }}
         transition={{ duration: 0.4 * speed, ease: WEIGHTY_EASE }}
       >
-        <h1 className="poster-title text-6xl sm:text-8xl">Galla Petti</h1>
-        <p className="mt-5 flex items-center justify-center gap-3 font-poster text-xl text-parchment/85 sm:text-2xl">
+        <PosterTitle text="Galla Petti" className="text-[4rem] sm:text-8xl" />
+        <p className="mt-3 flex items-center justify-center gap-3 font-poster text-xl text-parchment/85 sm:text-2xl">
           <span className="h-px w-8 bg-gradient-to-r from-transparent to-brass sm:w-14" />
           Open your galla
           <span className="h-px w-8 bg-gradient-to-l from-transparent to-brass sm:w-14" />
         </p>
       </motion.header>
 
-      <div className="relative">
-        {/* Warm floor shadow under the box */}
+      <div className="relative z-10">
+        {/* Soft shadow under the box: shrinks and fades as the box floats up */}
         <div
           aria-hidden="true"
-          className="absolute -bottom-10 left-1/2 h-12 w-[115%] -translate-x-1/2 rounded-[50%] blur-xl"
-          style={{ background: 'radial-gradient(ellipse, rgb(10 1 5 / 0.85), transparent 70%)' }}
+          className={`gp-idle-shadow absolute -bottom-9 left-1/2 h-10 w-[110%] rounded-[50%] blur-xl ${opening ? 'gp-idle--paused' : ''}`}
+          style={{ background: 'radial-gradient(ellipse, rgb(10 1 5 / 0.9), transparent 70%)' }}
         />
+        {/* Idle float is paused (not removed) when opening, so the box never jumps */}
         <button
           type="button"
           onClick={open}
           aria-label="Open your galla"
-          className={`relative block cursor-pointer rounded-lg ${opening ? '' : 'gp-float'}`}
+          className={`gp-idle relative block cursor-pointer rounded-lg ${opening ? 'gp-idle--paused' : ''}`}
         >
           <GallaPettiBox opening={opening} speed={speed} zoom={zoom} />
         </button>
       </div>
 
       <motion.p
-        className="mt-14 text-sm tracking-[0.2em] text-brass-light/70 uppercase"
+        className="relative z-10 mt-12 text-xs tracking-[0.28em] text-brass-light/65 uppercase sm:mt-14 sm:text-sm"
         animate={{ opacity: opening ? 0 : 1 }}
         transition={{ duration: 0.25 }}
       >
-        Tap the latch to open
+        Tap the latch
       </motion.p>
 
       {/* Warm light from the open box floods the screen, then the dashboard fades in */}
@@ -90,7 +98,7 @@ export function LandingScreen({ onOpened }: { onOpened: () => void }) {
       <button
         type="button"
         onClick={onOpened}
-        className="absolute right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] rounded-full border border-brass/50 px-4 py-2 text-sm font-semibold text-brass-light/90 transition-colors hover:border-brass-light hover:text-brass-light"
+        className="absolute right-8 bottom-[max(2rem,env(safe-area-inset-bottom))] z-30 rounded-full border border-brass/50 px-4 py-2 text-sm font-semibold text-brass-light/90 transition-colors hover:border-brass-light hover:text-brass-light"
       >
         Skip
       </button>

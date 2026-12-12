@@ -1,7 +1,4 @@
-// ⚠ MOCK DATA — placeholder numbers for the UI shell only.
-// These will be replaced by values computed from the local ledger (Dexie) in step 2+.
-export const MOCK_TODAY = {
-  creditGiven: 4850,
-  collected: 3200,
-  cashInHand: 12640,
-}
+// ⚠ MOCK DATA — the only placeholder left after step 2.
+// All numbers on the dashboard are now computed from the local ledger.
+// The shop name will come from a settings screen later.
+export const MOCK_SHOP_NAME = 'Sharma Kirana Store'

@@ -4,7 +4,7 @@ import { WEIGHTY_EASE } from '../lib/motion'
 // A toast that slides up like a paper slip being pushed out of the galla.
 export function PaperSlipToast({ message }: { message: string | null }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[max(5.5rem,env(safe-area-inset-bottom))] z-50 sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] flex justify-center px-4">
       <AnimatePresence>
         {message && (
           <motion.div

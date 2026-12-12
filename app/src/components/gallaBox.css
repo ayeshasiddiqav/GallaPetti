@@ -299,11 +299,11 @@
 
 /* A slow glint sweeping across the latch, inviting a tap. */
 .gp-glint {
-  animation: gp-glint 4.5s var(--ease-weighty) infinite;
+  animation: gp-glint 5s var(--ease-weighty) infinite;
 }
 @keyframes gp-glint {
   0%,
-  70% {
+  76% {
     transform: translateX(-120%);
   }
   100% {
@@ -311,25 +311,36 @@
   }
 }
 
-/* Gentle idle float of the closed box. */
-.gp-float {
-  animation: gp-float 6s ease-in-out infinite;
+/* Idle 'mystery box' float: up/down 6px with a tiny tilt, every 3.2s.
+   The shadow under the box shrinks and fades as the box rises. */
+.gp-idle {
+  animation: gp-idle 3.2s ease-in-out infinite;
+  transform-origin: 50% 100%;
 }
-@keyframes gp-float {
+.gp-idle-shadow {
+  animation: gp-idle-shadow 3.2s ease-in-out infinite;
+}
+/* When the box starts opening we freeze the float where it is (no jump). */
+.gp-idle--paused {
+  animation-play-state: paused;
+}
+@keyframes gp-idle {
   0%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(-0.8deg);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-6px) rotate(0.8deg);
   }
 }
-
-.gp-inner-back {
-  overflow: hidden;
-}
-.gp-inner-back .gp-glow {
-  z-index: 1;
-  inset: -10% -10% -60%;
-  background: radial-gradient(ellipse at 50% 100%, rgb(242 183 5 / 0.6), rgb(242 140 40 / 0.2) 45%, transparent 75%);
+@keyframes gp-idle-shadow {
+  0%,
+  100% {
+    transform: translateX(-50%) scaleX(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: translateX(-50%) scaleX(0.84);
+    opacity: 0.6;
+  }
 }

@@ -21,10 +21,13 @@ export function SunburstBackground() {
             "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
         }}
       />
-      {/* Warm vignette so the centre feels lit */}
+      {/* Soft warm vignette: edges sink into deep rosewood-brown, centre stays lit */}
       <div
         className="absolute inset-0"
-        style={{ background: 'radial-gradient(ellipse at 50% 45%, transparent 35%, rgb(18 3 10 / 0.75) 100%)' }}
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 70% at 50% 46%, transparent 40%, rgb(46 14 8 / 0.35) 70%, rgb(22 5 4 / 0.82) 100%)',
+        }}
       />
     </div>
   )
