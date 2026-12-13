@@ -9,6 +9,9 @@
 //   503 { status: 'retry', error }           try again later (network, Twilio busy)
 //   409 { status: 'sending' }                the same txn_id is being sent right now
 // A failed answer also carries Twilio's own words: twilio: { code, message, more_info }.
+// Twilio TRIAL accounts reject custom text (error 572006). If TWILIO_TRIAL_TEMPLATE is set in
+// server/.env (e.g. "sms_account_alerts"), that template name is sent as the SMS body instead of our
+// custom text, and the answer carries template: true. The custom text stays in the app. Not set = custom text.
 // Privacy: only the last 4 digits of the phone are stored, never the message text.
 import twilio from 'twilio'
 
@@ -78,6 +81,8 @@ function checkInput(b) {
   }
 }
 
+export const cleanTemplate = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null)
+
 function audit(db, action, input, summary, after) {
   db.prepare('INSERT INTO audit_log (at,device_id,action,ref_id,summary,before,after) VALUES (?,?,?,?,?,?,?)').run(
     new Date().toISOString(), input.device_id, action, input.txn_id, summary, null, JSON.stringify(after),
@@ -85,14 +90,15 @@ function audit(db, action, input, summary, after) {
 }
 
 /** Builds the handler. `send` is null when Twilio keys are missing. Returns { status, body }. */
-export function createSms({ db, send }) {
+export function createSms({ db, send, template = null }) {
+  const trialTemplate = cleanTemplate(template)
   const get = db.prepare('SELECT * FROM sms_log WHERE txn_id = ?')
   const setStatus = db.prepare('UPDATE sms_log SET status = ?, twilio_sid = ?, error = ?, updated_at = ? WHERE txn_id = ?')
 
   function finish(input, last4, status, sid, error, detail) {
     setStatus.run(status, sid ?? null, error ?? null, new Date().toISOString(), input.txn_id)
     if (detail) db.prepare('UPDATE sms_log SET detail = ? WHERE txn_id = ?').run(JSON.stringify(detail), input.txn_id)
-    if (status === 'sent') audit(db, 'reminder_sent', input, `SMS reminder sent via Twilio to …${last4}`, { channel: 'twilio', to: `…${last4}`, sid })
+    if (status === 'sent') audit(db, 'reminder_sent', input, `SMS reminder sent via Twilio to …${last4}${trialTemplate ? ' (trial template)' : ''}`, { channel: 'twilio', to: `…${last4}`, sid, ...(trialTemplate ? { template: trialTemplate } : {}) })
     if (status === 'failed') audit(db, 'reminder_failed', input, `SMS reminder to …${last4} failed (${error})`, { channel: 'twilio', to: `…${last4}`, error, twilio: detail ?? null })
   }
 
@@ -138,13 +144,13 @@ export function createSms({ db, send }) {
 
     let res
     try {
-      res = await send(to, input.body)
+      res = await send(to, trialTemplate ?? input.body) // trial account: the template name replaces our text
     } catch (e) {
       res = { ok: false, httpStatus: 0, code: null, message: String(e?.message ?? e) }
     }
     if (res.ok) {
       finish(input, last4, 'sent', res.sid)
-      return { status: 200, body: { status: 'sent', sid: res.sid } }
+      return { status: 200, body: { status: 'sent', sid: res.sid, ...(trialTemplate ? { template: true } : {}) } }
     }
     const { error, retry } = twilioError(res.httpStatus, res.code)
     // Twilio's exact words, passed on as they are (the message may name the 'To' number, which the phone already has).

@@ -382,7 +382,7 @@ export async function queueSms(input: { customerId: string; message: string; due
     const txnId = newId()
     const at = nowIso()
     await enqueue('sms_send', txnId, txnId, { txn_id: txnId, customer_id: c.id, to: c.phone, body, due: input.due }, deviceId, at)
-    await db.audit_log.add({ at, device_id: deviceId, action: 'reminder_queued', ref_id: txnId, summary: `SMS reminder to ${c.name} for ₹${input.due} queued (Twilio)`, before: null, after: { channel: 'twilio', due: input.due } })
+    await db.audit_log.add({ at, device_id: deviceId, action: 'reminder_queued', ref_id: txnId, summary: `SMS reminder to ${c.name} for ₹${input.due} queued (Twilio)`, before: null, after: { channel: 'twilio', due: input.due, message: body } })
     return txnId
   })
 }

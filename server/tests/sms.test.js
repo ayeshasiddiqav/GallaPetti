@@ -134,3 +134,17 @@ test('POST /sms/send over HTTP needs the API key', async () => {
   assert.deepEqual(await (await post(KEY)).json(), { status: 'sent', sid: 'SMh' })
   await new Promise((r) => server.close(r))
 })
+
+test('trial template: the template name is sent instead of our text; the answer says template: true', async () => {
+  const sent = []
+  const sms = createSms({ db, send: async (to, body) => (sent.push({ to, body }), { ok: true, sid: 'SM9' }), template: ' sms_account_alerts ' })
+  const r = await sms(req())
+  assert.deepEqual(r, { status: 200, body: { status: 'sent', sid: 'SM9', template: true } })
+  assert.deepEqual(sent, [{ to: '+919845012345', body: 'sms_account_alerts' }])
+  assert.equal(audit('reminder_sent').length, 1)
+  // no template set: our own text goes out, as before
+  const plain = []
+  const sms2 = createSms({ db, send: async (to, body) => (plain.push(body), { ok: true, sid: 'SM8' }), template: '  ' })
+  assert.deepEqual((await sms2(req({ txn_id: 'txn-0002-abcd' }))).body, { status: 'sent', sid: 'SM8' })
+  assert.deepEqual(plain, ['Namaste, your due is ₹800'])
+})

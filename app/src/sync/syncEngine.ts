@@ -138,7 +138,7 @@ async function pushSms(): Promise<{ sent: number; failed: number }> {
         await audit({ action: 'reminder_failed', ref_id: p.txn_id, summary: `SMS reminder to ${name} for ₹${p.due} failed (${res.error ?? 'unknown'})`, before: null, after: { channel: 'twilio', error: res.error ?? 'sms_failed', twilio: res.twilio ?? null } })
       } else {
         sent++
-        await audit({ action: 'reminder_sent', ref_id: p.txn_id, summary: `SMS reminder sent to ${name} for ₹${p.due} (Twilio${res.status === 'duplicate' ? ', already sent before' : ''})`, before: null, after: { channel: 'twilio', due: p.due, sid: res.sid ?? null } })
+        await audit({ action: 'reminder_sent', ref_id: p.txn_id, summary: `SMS reminder sent to ${name} for ₹${p.due} (Twilio${res.status === 'duplicate' ? ', already sent before' : ''})`, before: null, after: { channel: 'twilio', due: p.due, sid: res.sid ?? null, message: p.body, ...(res.template ? { template: true } : {}) } })
       }
     })
   }

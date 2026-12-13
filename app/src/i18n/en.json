@@ -161,7 +161,8 @@
     "text_noshop": "Namaste {{name}}, this is a gentle reminder. Your pending balance is {{amount}}{{last}}.{{items}} Kindly pay at your convenience. Thank you!",
     "last": " (last purchase: {{date}})",
     "upi_shop": "Pay {{shop}} by UPI: {{link}}",
-    "shop_hint": "Tip: add your shop name in Settings so it shows in the message."
+    "shop_hint": "Tip: add your shop name in Settings so it shows in the message.",
+    "sent_template": "Sent ✓ (Twilio trial template)"
   },
   "stock": {
     "title": "Stock",

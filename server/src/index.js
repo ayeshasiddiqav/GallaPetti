@@ -24,7 +24,7 @@ const transliterate = createTransliterate({ apiKey: process.env.GEMINI_API_KEY, 
 // Twilio keys also only live in server/.env. Missing keys -> reminders answer "sms_not_setup".
 const send = createTwilioSender({ sid: process.env.TWILIO_ACCOUNT_SID, token: process.env.TWILIO_AUTH_TOKEN, from: process.env.TWILIO_FROM_NUMBER })
 if (!send) console.warn('SMS sending is off: set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER in server/.env')
-const sms = createSms({ db, send })
+const sms = createSms({ db, send, template: process.env.TWILIO_TRIAL_TEMPLATE })
 
 createApp({ db, apiKey: process.env.API_KEY, chotu, transliterate, sms }).listen(port, () => {
   console.log(`Galla Petti sync server on http://localhost:${port}  (db: ${file})`)

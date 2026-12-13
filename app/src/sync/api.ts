@@ -95,6 +95,6 @@ export const transliterateNames = (names: string[]) =>
 
 /** What the phone queues for an SMS reminder sent by the server (Twilio). */
 export type SmsPayload = { txn_id: string; customer_id: string; to: string; body: string; due: number }
-export type SmsResult = { status: 'sent' | 'duplicate' | 'failed'; sid?: string; error?: string; twilio?: { code: number | null; message: string; more_info: string | null } }
+export type SmsResult = { status: 'sent' | 'duplicate' | 'failed'; sid?: string; template?: boolean; error?: string; twilio?: { code: number | null; message: string; more_info: string | null } }
 /** Throws ApiError for "try later" answers (503 retry, 409 sending, network), so the reminder stays queued. */
 export const sendSms = (p: SmsPayload & { device_id: string }) => call<SmsResult>('/sms/send', { method: 'POST', body: JSON.stringify(p) }, 20000)

@@ -17,7 +17,7 @@ const apiProxy = {
 
 // Cloudflare quick tunnels give a random https://<words>.trycloudflare.com address.
 // Vite only answers hostnames it trusts; the leading dot allows every such subdomain.
-const allowedHosts = ['.trycloudflare.com']
+const allowedHosts = ['.loca.lt', '.trycloudflare.com', '.ngrok-free.app']
 
 // https://vite.dev/config/
 export default defineConfig({

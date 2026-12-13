@@ -60,7 +60,7 @@ function Body({ customer, due, data, shop }: { customer: Customer; due: number; 
     const rows = await db.audit_log.where('ref_id').equals(txn).toArray()
     const done = rows.find((r) => r.action === 'reminder_sent' || r.action === 'reminder_failed')
     if (!done) return { s: 'waiting' as const }
-    if (done.action === 'reminder_sent') return { s: 'sent' as const }
+    if (done.action === 'reminder_sent') return { s: 'sent' as const, template: (done.after as { template?: boolean } | null)?.template === true }
     const a = done.after as { error?: string; twilio?: { code: number | null; message: string } | null } | null
     return { s: 'failed' as const, error: a?.error ?? 'sms_failed', twilio: a?.twilio ?? null }
   }, [txn])
@@ -124,7 +124,7 @@ function Body({ customer, due, data, shop }: { customer: Customer; due: number; 
           {smsState.s === 'sent' && <Check size={24} className="mt-0.5 shrink-0" aria-hidden="true" />}
           {smsState.s === 'waiting' && (offline ? <WifiOff size={24} className="mt-0.5 shrink-0" aria-hidden="true" /> : <Loader2 size={24} className="mt-0.5 shrink-0 animate-spin" aria-hidden="true" />)}
           <span>
-            {smsState.s === 'sent' && t('sms.sent_server')}
+            {smsState.s === 'sent' && ('template' in smsState && smsState.template ? t('sms.sent_template') : t('sms.sent_server'))}
             {smsState.s === 'waiting' && (offline ? t('sms.queued_offline') : t('sms.sending'))}
             {smsState.s === 'failed' && (
               <>
