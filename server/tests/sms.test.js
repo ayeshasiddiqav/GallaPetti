@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { createApp } from '../src/app.js'
+import { createApp, originAllowed } from '../src/app.js'
 import { openDb } from '../src/db.js'
 import { createSms, createTwilioSender, toIndianE164, twilioError } from '../src/sms.js'
 
@@ -147,4 +147,14 @@ test('trial template: the template name is sent instead of our text; the answer 
   const sms2 = createSms({ db, send: async (to, body) => (plain.push(body), { ok: true, sid: 'SM8' }), template: '  ' })
   assert.deepEqual((await sms2(req({ txn_id: 'txn-0002-abcd' }))).body, { status: 'sent', sid: 'SM8' })
   assert.deepEqual(plain, ['Namaste, your due is ₹800'])
+})
+
+test('CORS: the Vercel app and localhost are allowed, other websites are not', () => {
+  assert.equal(originAllowed('https://galla-petti-pi.vercel.app', ''), true)
+  assert.equal(originAllowed('http://localhost:5173', ''), true)
+  assert.equal(originAllowed('http://127.0.0.1:4173', ''), true)
+  assert.equal(originAllowed(undefined, ''), true)
+  assert.equal(originAllowed('https://evil.example.com', ''), false)
+  assert.equal(originAllowed('https://galla-petti-pi.vercel.app.evil.com', ''), false)
+  assert.equal(originAllowed('https://other.example', 'https://other.example'), true)
 })

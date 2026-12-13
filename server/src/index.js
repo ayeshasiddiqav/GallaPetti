@@ -10,7 +10,9 @@ import { createSms, createTwilioSender } from './sms.js'
 import { backfillSpellings, createTransliterate } from './transliterate.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const file = process.env.DB_FILE || join(here, '..', 'data', 'galla.db')
+// Database file: DB_FILE (full path), else DB_DIR (folder) + galla.db, else ./data/galla.db. The folder is created if missing.
+// On Render, point DB_DIR at a persistent disk, otherwise the data is wiped on every deploy.
+const file = process.env.DB_FILE || join(process.env.DB_DIR || join(here, '..', 'data'), 'galla.db')
 mkdirSync(dirname(file), { recursive: true })
 
 const db = openDb(file)
@@ -26,8 +28,9 @@ const send = createTwilioSender({ sid: process.env.TWILIO_ACCOUNT_SID, token: pr
 if (!send) console.warn('SMS sending is off: set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM_NUMBER in server/.env')
 const sms = createSms({ db, send, template: process.env.TWILIO_TRIAL_TEMPLATE })
 
-createApp({ db, apiKey: process.env.API_KEY, chotu, transliterate, sms }).listen(port, () => {
-  console.log(`Galla Petti sync server on http://localhost:${port}  (db: ${file})`)
+// Host 0.0.0.0 = reachable from outside the machine (Render needs this). PORT is set by Render.
+createApp({ db, apiKey: process.env.API_KEY, chotu, transliterate, sms }).listen(port, '0.0.0.0', () => {
+  console.log(`Galla Petti sync server listening on 0.0.0.0:${port}  (db: ${file})`)
   // Customers saved before names had Kannada/Hindi spellings: fill them once (phones pull the result).
   void backfillSpellings(db, transliterate).then((n) => n && console.log(`Backfill: Kannada/Hindi names written for ${n} customer(s)`))
 })

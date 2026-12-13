@@ -4,10 +4,26 @@ import express from 'express'
 import { resetAll } from './db.js'
 import { pull, push, recentAudit, stats } from './sync.js'
 
+// Browsers allowed to call the server directly: the deployed app, and localhost while developing.
+// (On Vercel the app calls /api on its own address, so those calls are not cross-origin at all.)
+// More origins: ALLOWED_ORIGINS=https://a.example,https://b.example (comma separated).
+const APP_ORIGIN = 'https://galla-petti-pi.vercel.app'
+export function originAllowed(origin, extra = process.env.ALLOWED_ORIGINS) {
+  if (!origin) return true // not a browser (curl, server to server)
+  if (origin === APP_ORIGIN) return true
+  if ((extra ?? '').split(',').map((s) => s.trim()).filter(Boolean).includes(origin)) return true
+  try {
+    const h = new URL(origin).hostname
+    return h === 'localhost' || h === '127.0.0.1' || h === '[::1]'
+  } catch {
+    return false
+  }
+}
+
 export function createApp({ db, apiKey, chotu, transliterate, sms }) {
   if (!apiKey) throw new Error('API_KEY missing: copy server/.env.example to server/.env and set it')
   const app = express()
-  app.use(cors({ allowedHeaders: ['Content-Type', 'x-api-key'] }))
+  app.use(cors({ origin: (origin, cb) => cb(null, originAllowed(origin)), allowedHeaders: ['Content-Type', 'x-api-key'] }))
   app.use(express.json({ limit: '4mb' }))
 
   // Health check has no key, so the phone can ping it to see if the server is reachable.
