@@ -2,7 +2,7 @@
 
 **Every rupee counted. Internet or not.**
 
-An offline-first, multilingual credit ledger (*khata*) and inventory app for Indian kirana shops, with an AI shop assistant called **Chotu**.
+An offline-first, multilingual credit ledger (*khata*) and inventory app for Indian kirana shops, with an AI shop assistant called Chotu.
 
 > 🏆 **Winner, 1st place** at HackIgnite 1.0, a 24-hour national-level hackathon at Jain College of Engineering and Technology, Hubballi (December 2026).
 
