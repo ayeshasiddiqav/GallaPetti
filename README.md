@@ -2,217 +2,139 @@
 
 **Every rupee counted. Internet or not.**
 
-An offline-first khata (credit ledger) and stock app for kirana shops with bad internet. Built for **HackIgnite 1.0, Problem Statement PS05**.
+An offline-first, multilingual credit ledger (*khata*) and inventory app for Indian kirana shops, with an AI shop assistant called **Chotu**.
+
+> 🏆 **Winner, 1st place** at HackIgnite 1.0, a 24-hour national-level hackathon at Jain College of Engineering and Technology, Hubballi (December 2026).
+
+**Live app:** [galla-petti-pi.vercel.app](https://galla-petti-pi.vercel.app)
+
+![React](https://img.shields.io/badge/React-UI-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-build-646CFF?logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-offline--first-5A0FC8?logo=pwa&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-styling-06B6D4?logo=tailwindcss&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-server-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-API-000000?logo=express&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-database-003B57?logo=sqlite&logoColor=white)
+![Google Gemini](https://img.shields.io/badge/Google_Gemini-AI-8E75B2?logo=googlegemini&logoColor=white)
+![Twilio](https://img.shields.io/badge/Twilio-SMS-F22F46?logo=twilio&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-frontend-000000?logo=vercel&logoColor=white)
+![Render](https://img.shields.io/badge/Render-backend-46E3B7?logo=render&logoColor=black)
 
 ---
 
-## Problem statement (PS05)
+## The Problem
 
-Small kirana shops sell on credit ("udhaar") every day and write it in a notebook. Apps that replace the notebook usually stop working when the internet drops, which is exactly when a shop needs them.
+Neighbourhood shopkeepers track customer credit (*udhaar*) in paper notebooks. Pages get lost, totals go wrong and collections get delayed. Many digital ledgers stop working when the internet drops, and most are built for English readers.
 
-PS05 asks for an **offline-first merchant credit ledger and inventory app** where:
+Galla Petti solves the problem statement's core requirements:
 
-1. Customers, credit sales, payments, running balances and stock changes are saved **locally** and survive an app restart, with zero network dependency.
-2. Offline actions are queued with unique IDs and timestamps, **sync automatically** when the network returns, never create duplicates, and resolve conflicting edits cleanly.
-3. Selling items **deducts stock**, with configurable low-stock alerts.
-4. Payment **reminder drafts** are editable and itemised.
-5. Every sale, payment, stock change, edit, sync event and conflict resolution is in an **audit trail** with timestamp and before/after values, viewable offline and after sync.
-
-## Our solution
-
-Galla Petti is an installable web app (PWA) that keeps the whole shop in the phone's own database. A small server only keeps shops in step with each other; the app never needs it to do its work.
-
-- The ledger is **append-only**: a sale, a payment or a stock change is never overwritten, it is a new entry.
-- Balances and stock are **calculated from the entries** (customer due = udhaar given − payments received), so they can never drift out of step with the history.
-- Every change gets a unique `txn_id`, the `device_id` and a time. The server stores each `txn_id` once, so sending the same packet again is safe.
-- The app is made for shopkeepers who may not read English: few screens, big buttons, and three languages.
+- Record credit sales, payments and stock changes **with zero internet**, surviving app restarts
+- Sync to the backend **without duplicates** and resolve **conflicting offline edits**
+- Deduct stock during billing, with **low-stock alerts**
+- Send **payment reminders** and show daily credit and cash summaries
+- Keep a **complete audit trail** of every change
 
 ## Features
 
-- **Offline-first PWA.** Works in airplane mode, survives restarts, installable on a phone. Data lives in IndexedDB (Dexie); the service worker caches the app itself.
-- **Multilingual: English, ಕನ್ನಡ, हिंदी.** Every screen, message and number format follows the chosen language. Customer and item names stay exactly as typed.
-- **Search-first khata.** Home opens with a big search box (name or phone, in any script) and the customers who owe the most.
-- **Udhaar, payments and stock.**
-  - Udhaar as an amount only, or with items picked from stock (total is automatic, stock goes down, blocked if there is not enough).
-  - Payments by cash or UPI, with a confirm if the customer pays more than they owe (saved as advance).
-  - Stock list with a low-stock badge and a configurable alert level per item.
-- **Idempotent sync with conflict resolution.**
-  - Queue → push in order → server ignores a repeated `txn_id` and reports "duplicate" → pull everything after the last `server_seq`.
-  - Edit conflicts merge field by field: different fields are both kept; for the same field the later edit wins, ties broken by `device_id`.
-  - Two phones selling the same stock offline: the oversell is shown and logged, never hidden.
-  - A sync that stops halfway can be run again with no duplicates.
-- **Audit history.** Every sale, payment, stock change, edit, sync event and conflict, with time and before → after values. Filter by type; works offline and after sync.
-- **Chotu, the AI voice assistant.** Speak or type ("Ramesh ka balance", "add 200 udhaar to Sunita") in English, Kannada or Hindi. Chotu understands the request using Google Gemini and shows a card you confirm before anything is saved.
-- **Chotu Lite (offline).** When there is no internet or the AI is unavailable, a built-in rule-based parser handles the common requests (balances, udhaar, payments, reminders) on the phone.
-- **Name transliteration.** A customer or item typed in one script is also stored in Kannada and Hindi letters, so search and display work in the shopkeeper's language.
-- **Twilio SMS reminders with an offline queue.** An editable, itemised reminder in the chosen language (real shop name, due amount, last purchase date, last items, simulated UPI link). Send it from the shop's server through Twilio. With no internet the reminder waits in the queue and goes out on reconnect, exactly once. Fallbacks: open the phone's SMS app, WhatsApp, or copy.
-- **Judge Mode (Settings > Testing).** Simulate offline, replay the last packet, simulate a second phone's edit, see the live sync log and the server record count. Also "Load demo data" and "Reset all data".
+- **Offline-first PWA** that installs from a link and opens without internet
+- **Kannada, Hindi and English** across every screen
+- **Search-first home**: type a customer's name and see what they owe instantly
+- **Customers with opening dues**, recorded as a ledger entry
+- **Udhaar, payments and stock**: itemised or amount-only udhaar, automatic stock deduction, oversell blocking, advance payments, low-stock alerts
+- **Name transliteration**: customer names shown in Kannada and Hindi script
+- **Chotu, the AI shop assistant**: speak or type in Kannada, Hindi or English to check balances or add entries; nothing is saved until the shopkeeper confirms
+- **Chotu Lite**: an offline, rule-based fallback for common typed commands
+- **SMS reminders** through Twilio, queued while offline and sent automatically on reconnect, with SMS-app and WhatsApp fallbacks and a simulated UPI payment link
+- **Idempotent sync**: every entry carries a unique transaction ID, so repeated packets are ignored
+- **Conflict resolution**: field-level merge, latest edit wins, every conflict logged
+- **Audit history**: every sale, payment, stock change, edit, sync and conflict, with time, device and before/after values
+- **Testing tools** in Settings for duplicate-packet replay and conflict simulation
 
 ## Architecture
 
-```
- PHONE / BROWSER (works with no network)              SERVER (Node.js + Express)
-┌────────────────────────────────────────┐          ┌──────────────────────────────────┐
-│  React screens (Home, Customer, Stock, │          │  POST /sync/push   idempotent by │
-│  Chotu, Settings, History, Judge Mode) │          │                    txn_id /      │
-│                 │                      │          │                    mutation_id   │
-│        db/actions (every change)       │          │  GET  /sync/pull   after         │
-│          │            │                │          │                    server_seq    │
-│          ▼            ▼                │          │  POST /chotu       Gemini        │
-│   ┌──────────┐  ┌────────────┐         │  push    │  POST /transliterate  Gemini     │
-│   │ entries  │  │ sync_queue │─────────┼─────────▶│  POST /sms/send    Twilio        │
-│   │customers │  └────────────┘         │          │  GET  /health, /stats, /audit    │
-│   │ products │  ┌────────────┐         │  pull    │                                  │
-│   │audit_log │◀─│ pull apply │◀────────┼──────────│  SQLite (better-sqlite3)         │
-│   │  meta    │  │ in seq order│        │          │  entries · customers · products  │
-│   └──────────┘  └────────────┘         │          │  applied_mutations · audit_log   │
-│   IndexedDB (Dexie)                    │          │  sms_log · seq_counter           │
-│                                        │          └──────────────────────────────────┘
-│  Service worker (vite-plugin-pwa)      │
-│  caches the app shell                  │
-└────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    A[Shopkeeper: search, udhaar, payment, voice] --> B[Galla Petti PWA<br/>React + TypeScript on Vercel]
+    B --> C[(IndexedDB via Dexie<br/>on-device, offline)]
+    C --> D[Sync Queue]
+    D -->|online, via /api| E[Node.js + Express on Render]
+    E --> F{txn_id seen before?}
+    F -->|No| G[(SQLite<br/>saved with server_seq)]
+    F -->|Yes| H[Ignored: idempotent]
+    G -->|GET /sync/pull| B
+    E --> I[Google Gemini<br/>Chotu + transliteration]
+    E --> J[Twilio<br/>SMS reminders]
 ```
 
-**How sync works**
+- **Append-only ledger:** sales, payments and stock changes are never overwritten. Balances and stock are always computed from entries.
+- **Deterministic sync:** devices push queued entries, then pull new entries in server order, so every device ends up identical.
+- **Server-side secrets:** Gemini and Twilio keys live only on the server, never in the app or the repository.
 
-1. Each action writes three things in one local transaction: the entry (or record change), a `sync_queue` row and an `audit_log` row.
-2. When the app is online (it checks `navigator.onLine` and pings the server), it **pushes** the queue in order. The server records each `txn_id` / `mutation_id` once; a repeat is answered "duplicate" and the phone marks it done anyway.
-3. Edits carry the `version` they were based on. If the server has moved on, the server merges field by field and writes the conflict, both values and the winner to the audit log.
-4. The phone then **pulls** everything after its `last_pulled_seq` and applies it in `server_seq` order, so every device ends with the same data.
-5. SMS reminders are queued the same way (`sms_send`), claimed by `txn_id` on the server before Twilio is called, so a retry can never send the same reminder twice.
+## Tech Stack
 
-**Data rules**
-
-- Balance = udhaar + opening balance − payments. Stock = stock in − sold ± adjustments. Both are computed, never stored as the only truth.
-- Customer details and item price/alert level are editable records with `version`, `updated_at` and `updated_by`.
-
-## Tech stack
-
-| Part | Technology |
+| Layer | Technology |
 |---|---|
-| App | Vite, React 19, TypeScript, installable PWA |
-| Offline | Dexie (IndexedDB), vite-plugin-pwa (service worker) |
-| UI | Tailwind CSS v4, Framer Motion, Lucide icons |
-| Languages | react-i18next (en / kn / hi) |
-| Fonts | Self-hosted `@fontsource` (Rakkas, Rozha One, Hanken Grotesk, Noto Sans/Serif Kannada, Noto Sans Devanagari), so they work offline |
-| Server | Node.js, Express 5, better-sqlite3 (SQLite) |
-| AI | Google Gemini API (`@google/genai`) |
-| SMS | Twilio (`twilio` package) |
-| Tests | Node's built-in test runner (`node --test`) |
+| App | React, TypeScript, Vite, PWA (vite-plugin-pwa) |
+| Styling and motion | Tailwind CSS, Framer Motion |
+| On-device database | IndexedDB via Dexie |
+| Languages | react-i18next (en, kn, hi) |
+| Server | Node.js, Express |
+| Server database | SQLite (better-sqlite3) |
+| AI | Google Gemini API |
+| SMS | Twilio |
+| Hosting | Vercel (app), Render (server) |
 
-## How to run locally
+## Run Locally
 
-You need Node.js and npm.
+**Requirements:** Node.js 20+ and npm.
 
-```bash
-# 1. Install everything (root, server and app)
-npm run setup
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/ayeshasiddiqav/GallaPetti.git
+   cd GallaPetti
+   ```
+2. Start the server:
+   ```bash
+   cd server
+   npm install
+   npm start
+   ```
+   Copy `server/.env.example` to `server/.env` and add your own keys first.
+3. Start the app in a new terminal:
+   ```bash
+   cd app
+   npm install
+   npm run dev
+   ```
+   Copy `app/.env.example` to `app/.env.local` and fill in the values first.
+4. Open `http://localhost:5173`.
 
-# 2. Create the env files (see the key names below), then fill in the values yourself
-cp server/.env.example server/.env
-cp app/.env.example app/.env.local
+> `.env` files are never committed. Only the `.env.example` templates are in the repository.
 
-# 3. Start the server and the app together
-npm run dev
-```
+## In Development
 
-Or in two terminals:
+GST billing with printable tax invoices (CGST/SGST breakup, invoice numbers, print and PDF) is being built on the `feature/gst-invoicing` branch and is not yet part of the live app.
 
-```bash
-npm run server     # server on http://localhost:4000
-npm run app        # app on http://localhost:5173
-```
+## Roadmap
 
-**`server/.env` keys** (see `server/.env.example`; values are never committed):
-
-```
-API_KEY=
-PORT=
-DB_FILE=
-GEMINI_API_KEY=
-GEMINI_MODEL=
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_FROM_NUMBER=
-TWILIO_TRIAL_TEMPLATE=
-```
-
-**`app/.env.local` keys** (see `app/.env.example`):
-
-```
-VITE_API_URL=
-VITE_API_KEY=
-```
-
-`VITE_API_KEY` must match the server's `API_KEY`. Without the Gemini keys, Chotu runs in offline Chotu Lite mode. Without the Twilio keys, SMS sending is off and the phone-SMS / WhatsApp / Copy buttons still work. `TWILIO_TRIAL_TEMPLATE` is only for Twilio trial accounts, which do not accept custom message text.
-
-**Try it on a phone (HTTPS, mic and offline need HTTPS):**
-
-```bash
-npm run phone      # builds the app and serves it on port 4173 together with the server
-```
-
-Then expose port 4173 with an HTTPS tunnel (for example Cloudflare Tunnel: `cloudflared tunnel --url http://localhost:4173`). The Vite config already allows `.trycloudflare.com`, `.loca.lt` and `.ngrok-free.app` hosts.
-
-**Tests**
-
-```bash
-npm test           # server tests + app tests
-```
-
-## Test scenarios (the judges' demo)
-
-1. **Start empty**, then Settings > Testing > "Load demo data" (sample data is in `docs/sample-data/`).
-2. **Airplane mode:** record udhaar (amount and with items) and payments.
-3. **Restart the app offline:** everything is still there.
-4. **Reconnect:** the queue syncs by itself; the sync dot turns green.
-5. **Replay a duplicate packet** (Judge Mode > "Replay last packet"): the server answers "duplicate", nothing is added twice.
-6. **Conflict:** Judge Mode > "Simulate second phone edit", then edit the same customer: field-by-field merge, with the conflict and the winner in History.
-7. **Oversell** across two offline phones: shown as a stock conflict and logged.
-8. **Reminder:** open a customer > SMS reminder, edit the text, send; try it offline and watch it send on reconnect.
-
-## Known limits
-
-- The UPI link inside reminders is **simulated** (demo UPI id), as allowed by the problem statement.
-- Kannada and Hindi texts should be reviewed by a native speaker.
-- Not built yet: daily/monthly summary screens, PIN lock and data export.
-- Twilio trial accounts can only message verified numbers and cannot send custom text (see `TWILIO_TRIAL_TEMPLATE`).
+- Per-item GST rates with HSN codes
+- Cloud database and per-shop login
+- Multi-counter sync within one shop
+- PIN lock and encrypted backups
+- Real UPI collection and custom SMS templates
 
 ## Team
 
-- **Sagar**: team lead
-- **Ayesha Siddiqa**
-- **Supreeth K**
+| Name | Role | GitHub |
+|---|---|---|
+| Ayesha Siddiqa V | Team Lead, Full-Stack Development | [@ayeshasiddiqav](https://github.com/ayeshasiddiqav) |
+| Sagar | Pitch, Presentation and Testing | [@codersagu](https://github.com/codersagu) |
+| Supreeth K | Sample Data, Testing and Sync Validation | [@supreethk-2408](https://github.com/supreethk-2408) |
 
-## Tools & Acknowledgements
+## Acknowledgements
 
-Everything in this repository was built fresh during HackIgnite 1.0. We list every tool we used.
-
-**AI tools**
-- **AI-assisted development using Claude** (Anthropic), via Claude Code, for writing, testing and reviewing code. The team reviewed and understands the code.
-- **Google Gemini API** (`@google/genai`): powers the Chotu voice/text assistant and the name transliteration.
-
-**Services**
-- **Twilio**: sends SMS reminders from the server.
-
-**App libraries** (`app/`)
-- React, React DOM, TypeScript, Vite, `@vitejs/plugin-react`
-- Tailwind CSS, `@tailwindcss/vite`
-- Framer Motion, Lucide React
-- Dexie, `dexie-react-hooks`
-- i18next, react-i18next
-- vite-plugin-pwa
-- Fonts via `@fontsource`: Rakkas, Rozha One, Hanken Grotesk, Noto Sans Kannada, Noto Serif Kannada, Noto Sans Devanagari
-- oxlint, `@types/node`, `@types/react`, `@types/react-dom`
-
-**Server libraries** (`server/`)
-- Express, cors, dotenv
-- better-sqlite3
-- `@google/genai`
-- `twilio`
-
-**Root tooling**
-- concurrently
-
-**Data**
-- All sample customers, items and transactions in `docs/sample-data/` are **mock data** made up for the demo. They are not real people or shops.
+- React, Vite, TypeScript, Tailwind CSS, Framer Motion, Dexie, react-i18next, Lucide React
+- Node.js, Express, better-sqlite3
+- Google Gemini API, Twilio
+- AI-assisted development using Claude (Anthropic); architecture and design decisions by the team
