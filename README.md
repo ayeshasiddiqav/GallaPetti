@@ -114,7 +114,7 @@ flowchart TD
 
 ## In Development
 
-GST billing with printable tax invoices (CGST/SGST breakup, invoice numbers, print and PDF) is being built on the `feature/gst-invoicing` branch and is not yet part of the live app.
+GST billing  with printable tax invoices (CGST/SGST breakup, invoice numbers, print and PDF) is being built on the `feature/gst-invoicing` branch and is not yet part of the live app.
 
 ## Roadmap
 
