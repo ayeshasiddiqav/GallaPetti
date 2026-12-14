@@ -6,7 +6,8 @@ import type { Customer, LineItem } from '../db/types'
 import type { LedgerData } from '../db/useLedger'
 import { errorText } from '../lib/errorText'
 import { formatMoney } from '../lib/formatMoney'
-import { checkStock, getAllStock, sumItems } from '../lib/ledger'
+import { gstTotals } from '../lib/gst'
+import { checkStock, getAllStock } from '../lib/ledger'
 import { normalize } from '../lib/search'
 import { useToast } from '../lib/toastContext'
 import { Button, Choice, ErrorLine, Field, Input, NumberInput } from './plain'
@@ -43,7 +44,9 @@ function Body({ customer, data, onDone }: { customer: Customer; data: LedgerData
   const byId = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products])
   const lines: LineItem[] = cart.map((c) => ({ product_id: c.productId, qty: c.qty, unit_price: byId.get(c.productId)?.price ?? 0 }))
   const problems = new Map(checkStock(data.entries, data.products, lines.filter((l) => l.qty > 0)).map((p) => [p.productId, p.available]))
-  const total = sumItems(lines)
+  // Subtotal + CGST + SGST = Total (this total is what gets saved)
+  const gst = gstTotals(lines.map((l) => ({ ...l, gst_rate: data.gstRates[l.product_id] ?? 0 })))
+  const total = gst.total
   const results = data.products
     .filter((p) => !q || normalize(p.name).includes(normalize(q)) || normalize(p.name_kn).includes(normalize(q)))
     .filter((p) => !cart.some((c) => c.productId === p.id))
@@ -60,7 +63,7 @@ function Body({ customer, data, onDone }: { customer: Customer; data: LedgerData
         const e = await saveCreditAmount({ customerId: customer.id, amount: Number(amount || 0), note })
         toast(t('udhaar.saved', { amount: formatMoney(e.amount), name: dn(customer) }))
       } else {
-        const res = await saveSale({ mode: 'credit', customerId: customer.id, items: cart.filter((c) => c.qty > 0) })
+        const res = await saveSale({ mode: 'credit', withGst: true, customerId: customer.id, items: cart.filter((c) => c.qty > 0) })
         let msg = t('udhaar.saved', { amount: formatMoney(res.entry.amount), name: dn(customer) })
         if (res.lowStock.length) msg += ' · ' + t('udhaar.low_stock', { items: res.lowStock.map((x) => `${x.name} (${x.stock})`).join(', ') })
         toast(msg)
@@ -169,6 +172,18 @@ function Body({ customer, data, onDone }: { customer: Customer; data: LedgerData
                 })}
               </ul>
             )}
+          </div>
+          <div className="grid gap-1 border-t-2 border-ink/70 pt-2 text-ink/70">
+            {[
+              ['udhaar.subtotal', gst.subtotal],
+              ['udhaar.cgst', gst.cgst],
+              ['udhaar.sgst', gst.sgst],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between">
+                <span>{t(k as string)}</span>
+                <span className="money">{formatMoney(v as number)}</span>
+              </div>
+            ))}
           </div>
           <div className="flex items-baseline justify-between border-t-2 border-ink/70 pt-2">
             <span className="text-lg font-bold">{t('udhaar.total')}</span>

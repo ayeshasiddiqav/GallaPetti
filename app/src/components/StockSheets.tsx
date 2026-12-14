@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addProduct, saveStockIn } from '../db/actions'
+import { setGstRate } from '../db/gst'
+import { GstPicker } from './GstPicker'
 import type { Product } from '../db/types'
 import { errorText } from '../lib/errorText'
 import { useToast } from '../lib/toastContext'
@@ -24,6 +26,7 @@ function AddItemForm({ onDone }: { onDone: () => void }) {
   const [price, setPrice] = useState('')
   const [qty, setQty] = useState('')
   const [low, setLow] = useState('5')
+  const [gst, setGst] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -31,7 +34,7 @@ function AddItemForm({ onDone }: { onDone: () => void }) {
     setSaving(true)
     setError(null)
     try {
-      const p = await addProduct({ name, price: Number(price || 0), qty: Number(qty || 0), lowAlert: Number(low || 0) })
+      const p = await addProduct({ name, price: Number(price || 0), qty: Number(qty || 0), lowAlert: Number(low || 0), gstRate: gst })
       toast(t('item.added', { name: p.name }))
       onDone()
     } catch (e) {
@@ -63,6 +66,7 @@ function AddItemForm({ onDone }: { onDone: () => void }) {
       <Field label={t('item.low')} hint={t('item.low_hint')}>
         <NumberInput value={low} onChange={setLow} />
       </Field>
+      <GstPicker value={gst} onChange={setGst} />
       <ErrorLine text={error} />
       <Button type="submit" disabled={saving || !name.trim()}>
         {saving ? t('common.saving') : t('common.save')}
@@ -119,5 +123,32 @@ function AddStockForm({ product, stock, onDone }: { product: Product; stock: num
         {saving ? t('common.saving') : t('stock.add_stock')}
       </Button>
     </form>
+  )
+}
+
+/** Change the GST rate of an existing item. */
+export function EditGstSheet({ product, current, onClose }: { product: Product | null; current: number; onClose: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Sheet open={product !== null} title={product ? t('item.gst_title', { name: product.name }) : ''} onClose={onClose}>
+      {product && <EditGstForm product={product} current={current} onDone={onClose} />}
+    </Sheet>
+  )
+}
+
+function EditGstForm({ product, current, onDone }: { product: Product; current: number; onDone: () => void }) {
+  const { t } = useTranslation()
+  const [gst, setGst] = useState(current)
+  return (
+    <div className="grid gap-4">
+      <GstPicker value={gst} onChange={setGst} />
+      <Button
+        onClick={() => {
+          void setGstRate(product.id, gst).then(onDone)
+        }}
+      >
+        {t('item.gst_save')}
+      </Button>
+    </div>
   )
 }

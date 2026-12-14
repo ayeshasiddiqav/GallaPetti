@@ -2,6 +2,7 @@ import { HandCoins, MessageSquareText, Pencil, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BackHeader } from '../components/AppShell'
+import { InvoiceView } from '../components/InvoiceView'
 import { EditCustomerSheet } from '../components/EditCustomerSheet'
 import { PaymentSheet } from '../components/PaymentSheet'
 import { Button, Card, DueAmount } from '../components/plain'
@@ -23,6 +24,7 @@ export function CustomerScreen({ nav, id }: { nav: Nav; id: string }) {
   const data = useLedger()
   const dn = useDisplayName()
   const [open, setOpen] = useState<Open>(null)
+  const [invoice, setInvoice] = useState<Entry | null>(null)
 
   const view = useMemo(() => {
     if (!data) return null
@@ -94,6 +96,11 @@ export function CustomerScreen({ nav, id }: { nav: Nav; id: string }) {
                     <span className="ml-2 text-[15px] font-normal text-ink/55">{date.format(new Date(e.created_at))}</span>
                   </div>
                   {describe(e) && <div className="truncate text-[15px] text-ink/70">{describe(e)}</div>}
+                  {e.type === 'credit_sale' && e.items.length > 0 && (
+                    <button type="button" onClick={() => setInvoice(e)} className="mt-1 min-h-10 rounded-lg border-2 border-ink/25 bg-cream px-3 text-[15px] font-semibold">
+                      View Invoice
+                    </button>
+                  )}
                   {e.sync_status === 'pending' && <div className="mt-0.5 text-sm font-semibold text-copper">{t('cust.not_synced')}</div>}
                 </div>
                 <div className={`money shrink-0 text-xl font-bold ${change > 0 ? 'text-kumkum' : 'text-peacock'}`}>
@@ -106,6 +113,7 @@ export function CustomerScreen({ nav, id }: { nav: Nav; id: string }) {
         </Card>
       )}
 
+      {invoice && <InvoiceView entry={invoice} customer={customer} products={data.products} allEntries={data.entries} onClose={() => setInvoice(null)} />}
       <UdhaarSheet open={open === 'udhaar'} customer={customer} data={data} onClose={() => setOpen(null)} />
       <PaymentSheet open={open === 'payment'} customer={customer} due={view.balance!} onClose={() => setOpen(null)} />
       <ReminderSheet open={open === 'sms'} customer={customer} due={view.balance!} data={data} onClose={() => setOpen(null)} />

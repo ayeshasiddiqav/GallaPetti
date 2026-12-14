@@ -105,6 +105,9 @@
     "only_left": "Only {{n}} left",
     "no_items": "No items in stock yet. Add items in the Stock tab.",
     "pick": "Pick items above",
+    "subtotal": "Subtotal",
+    "cgst": "CGST",
+    "sgst": "SGST",
     "total": "Total",
     "less": "Less {{name}}",
     "more": "More {{name}}",
@@ -186,6 +189,10 @@
     "qty": "Quantity now",
     "low": "Low-stock alert at",
     "low_hint": "Shows “Low” when stock is at or below this",
+    "gst": "GST rate",
+    "gst_hint": "Tax added on udhaar with items",
+    "gst_title": "GST for {{name}}",
+    "gst_save": "Save GST",
     "added": "{{name}} added"
   },
   "chotu": {

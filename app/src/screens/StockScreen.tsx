@@ -2,7 +2,7 @@ import { Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, Card } from '../components/plain'
-import { AddItemSheet, AddStockSheet } from '../components/StockSheets'
+import { AddItemSheet, AddStockSheet, EditGstSheet } from '../components/StockSheets'
 import type { Product } from '../db/types'
 import { useLedger } from '../db/useLedger'
 import { getAllStock } from '../lib/ledger'
@@ -16,6 +16,7 @@ export function StockScreen() {
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
   const [restock, setRestock] = useState<Product | null>(null)
+  const [gstEdit, setGstEdit] = useState<Product | null>(null)
 
   const view = useMemo(() => {
     if (!data) return null
@@ -60,6 +61,9 @@ export function StockScreen() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-lg font-semibold">{p.name}</div>
                     {low && <span className="mt-1 inline-block rounded-full bg-marigold px-2.5 py-0.5 text-sm font-bold text-ink">{t('stock.low')}</span>}
+                    <button type="button" onClick={() => setGstEdit(p)} aria-label={t('item.gst_title', { name: p.name })} className="mt-1 ml-1 inline-block min-h-8 rounded-full border-2 border-parchment-dark px-2.5 text-sm font-semibold text-ink/70">
+                      GST {data.gstRates[p.id] ?? 0}%
+                    </button>
                   </div>
                   <div className="shrink-0 text-right">
                     <div className={`money text-3xl leading-none font-bold ${left <= 0 ? 'text-kumkum' : 'text-ink'}`}>{left}</div>
@@ -78,6 +82,7 @@ export function StockScreen() {
         </ul>
       )}
 
+      <EditGstSheet product={gstEdit} current={gstEdit ? (data.gstRates[gstEdit.id] ?? 0) : 0} onClose={() => setGstEdit(null)} />
       <AddItemSheet open={adding} onClose={() => setAdding(false)} />
       <AddStockSheet product={restock} stock={restock ? (view.stock.get(restock.id) ?? 0) : 0} onClose={() => setRestock(null)} />
     </>

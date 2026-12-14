@@ -4,6 +4,8 @@
 //   2. a sync_queue row (sent to the server in step 5)
 //   3. an audit_log row (what happened, before/after, time, device)
 // If anything fails (e.g. not enough stock) nothing is saved.
+import { getGstRates, setGstRate } from './gst'
+import { gstTotals } from '../lib/gst'
 import { checkStock, getAllStock, getBalance, getStock, sumItems } from '../lib/ledger'
 import { nowIso } from '../lib/time'
 import { newId } from '../lib/uuid'
@@ -63,6 +65,7 @@ export type SaleInput = {
   customerId: string | null // required for credit
   items: { productId: string; qty: number }[]
   note?: string
+  withGst?: boolean // credit "with items": add CGST + SGST on top, entry amount = total
 }
 
 export type SaleResult = { entry: Entry; lowStock: { name: string; stock: number; unit: string }[] }
@@ -70,6 +73,7 @@ export type SaleResult = { entry: Entry; lowStock: { name: string; stock: number
 /** Save a bill. Credit adds to the customer's khata; both modes deduct stock. */
 export async function saveSale(input: SaleInput): Promise<SaleResult> {
   const deviceId = await getDeviceId()
+  const gstRates = input.withGst ? await getGstRates() : {}
   return db.transaction('rw', TABLES(), async () => {
     if (input.items.length === 0) throw new LedgerError('err.no_items')
     if (input.mode === 'credit' && !input.customerId) throw new LedgerError('err.not_found')
@@ -97,11 +101,13 @@ export async function saveSale(input: SaleInput): Promise<SaleResult> {
       throw new LedgerError('err.stock', { name: p.name, n: problems[0]!.available })
     }
 
+    // GST (only when asked): amount saved = subtotal + CGST + SGST.
+    const gst = input.withGst ? gstTotals(items.map((i) => ({ qty: i.qty, unit_price: i.unit_price, gst_rate: gstRates[i.product_id] ?? 0 }))) : null
     const entry: Entry = {
       ...baseEntry(input.mode === 'credit' ? 'credit_sale' : 'cash_sale', deviceId),
       customer_id: customer?.id ?? null,
       items,
-      amount: sumItems(items),
+      amount: gst ? gst.total : sumItems(items),
       payment_mode: input.mode === 'cash' ? 'cash' : null,
       note: input.note?.trim() || null,
     }
@@ -113,7 +119,7 @@ export async function saveSale(input: SaleInput): Promise<SaleResult> {
     const who = customer ? customer.name : 'walk-in customer'
 
     await writeEntry(entry, {
-      summary: `${input.mode === 'credit' ? 'Credit sale' : 'Cash sale'} ₹${entry.amount} to ${who} (${items.length} item${items.length > 1 ? 's' : ''})`,
+      summary: `${input.mode === 'credit' ? 'Credit sale' : 'Cash sale'} ₹${entry.amount} to ${who} (${items.length} item${items.length > 1 ? 's' : ''})${gst && gst.cgst > 0 ? ` incl. GST: CGST ₹${gst.cgst} + SGST ₹${gst.sgst}` : ''}`,
       before: { balance: input.mode === 'credit' ? balanceBefore : undefined, stock: stockNames(0) },
       after: { balance: input.mode === 'credit' ? (balanceBefore ?? 0) + entry.amount : undefined, stock: stockNames(1) },
     })
@@ -310,8 +316,14 @@ export async function saveCreditAmount(input: { customerId: string; amount: numb
 }
 
 /** New item in the shop. Starting quantity is saved as a stock_in entry (stock is never stored). */
-export async function addProduct(input: { name: string; price: number; qty: number; lowAlert: number }): Promise<Product> {
+export async function addProduct(input: { name: string; price: number; qty: number; lowAlert: number; gstRate?: number }): Promise<Product> {
   const deviceId = await getDeviceId()
+  const product = await addProductRow(input, deviceId)
+  await setGstRate(product.id, input.gstRate ?? 0)
+  return product
+}
+
+async function addProductRow(input: { name: string; price: number; qty: number; lowAlert: number }, deviceId: string): Promise<Product> {
   return db.transaction('rw', TABLES(), async () => {
     const name = input.name.trim().replace(/\s+/g, ' ')
     if (!name) throw new LedgerError('err.item_name')
